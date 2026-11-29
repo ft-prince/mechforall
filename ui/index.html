@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MechForAll</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- hand-drawn "boiling line": three slightly different wobbles, cycled by CSS -->
+  <svg class="defs" aria-hidden="true">
+    <filter id="wobble-0"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="1" seed="2"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
+    <filter id="wobble-1"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="1" seed="9"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
+    <filter id="wobble-2"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="1" seed="17"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
+  </svg>
+
+  <main class="mat">
+    <div class="mat-ruler" id="mat-ruler" aria-hidden="true"></div>
+
+    <article class="sheet">
+      <span class="tape tape-a" aria-hidden="true"></span>
+      <span class="tape tape-b" aria-hidden="true"></span>
+      <div class="zones zones-top" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+      <div class="zones zones-left" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div>
+
+      <header class="head">
+        <div class="brand">
+          <h1 class="title">mech<span class="for">for</span>all</h1>
+          <svg class="underline boil" viewBox="0 0 260 14" preserveAspectRatio="none" aria-hidden="true">
+            <path pathLength="1" d="M3 9 C 50 4, 110 12, 160 7 S 230 3, 257 8"/>
+          </svg>
+          <p class="tagline">every keyboard deserves a little <em>thock</em>.</p>
+        </div>
+
+        <table class="title-block" aria-label="Drawing details">
+          <tr><th>dwg no.</th><td>MFA-001</td><th>rev</th><td>0.1</td><th>scale</th><td>1 : 1</td></tr>
+          <tr><th>drawn</th><td>P. SAIYAD</td><th>sheet</th><td>01 / 01</td><th>status</th><td id="status" class="status">LISTENING</td></tr>
+        </table>
+      </header>
+
+      <section class="figure" aria-label="Keyboard">
+        <p class="fig-label">fig. 1 — elevation, <b>your</b> keyboard</p>
+        <p class="hint" aria-hidden="true">
+          go on, type in any app
+          <svg class="arrow boil" viewBox="0 0 80 60"><path pathLength="1" d="M70 6 C 74 30, 50 46, 14 46"/><path pathLength="1" d="M24 36 L 12 46 L 25 55"/></svg>
+        </p>
+        <div class="keyboard boil" id="keyboard"></div>
+        <div class="dimension" aria-hidden="true"><span>fits any board: keychron, logitech, the laptop one, that $9 one…</span></div>
+        <div class="pops" id="pops" aria-hidden="true"></div>
+
+        <div class="permission" id="permission" hidden>
+          <span class="tape tape-note" aria-hidden="true"></span>
+          <h2>hold on ✋</h2>
+          <p>macOS wants your OK before I can hear keys. I only notice <u>which</u> key went down, never what you write.</p>
+          <ol>
+            <li>open <b>Input Monitoring</b></li>
+            <li>switch on <b>MechForAll</b></li>
+            <li>come back, I'll notice by myself</li>
+          </ol>
+          <button class="ink-btn" id="grant" type="button">open settings →</button>
+          <span class="waiting">waiting<span>.</span><span>.</span><span>.</span></span>
+        </div>
+      </section>
+
+      <aside class="switches" aria-label="Switch sounds">
+        <p class="fig-label">fig. 2 — pick a switch</p>
+        <ul class="notes" id="notes"></ul>
+      </aside>
+
+      <footer class="controls">
+        <button class="stamp" id="power" type="button" aria-pressed="true" aria-label="Sound on">
+          <span class="stamp-small">sound</span>
+          <strong class="stamp-big" id="power-word">ON</strong>
+          <span class="stamp-small" id="stamp-date"></span>
+        </button>
+
+        <div class="volume">
+          <label class="fig-label" for="volume">fig. 3 — loudness</label>
+          <div class="ruler">
+            <div class="ruler-fill" aria-hidden="true"></div>
+            <div class="ruler-ticks" aria-hidden="true"></div>
+            <div class="ruler-nums" id="ruler-nums" aria-hidden="true"></div>
+            <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7">
+          </div>
+        </div>
+
+        <div class="counter">
+          <span class="fig-label">keystrokes</span>
+          <strong id="count">0</strong>
+          <span class="hand">this session</span>
+        </div>
+      </footer>
+
+      <p class="signature">drawn at the desk of <a href="https://ftprince.in" id="portfolio" target="_blank" rel="noopener">ftprince.in</a></p>
+    </article>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
