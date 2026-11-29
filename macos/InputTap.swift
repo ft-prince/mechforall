@@ -10,10 +10,28 @@ final class InputTap {
     var onMouse: ((_ button: MouseButton, _ isDown: Bool) -> Void)?
     var onScroll: ((_ direction: Int) -> Void)?
     private var port: CFMachPort?
+    private var source: CFRunLoopSource?
     private var heldModifiers = Set<Int>()
     private var lastScrollAt = 0.0
 
     var isRunning: Bool { port != nil }
+
+    /// macOS lets a tap start without Input Monitoring but then silently drops *keyboard* events
+    /// (mouse still flows), so `isRunning` alone can't tell us keys are audible. Ask TCC directly.
+    static var canHearKeys: Bool { CGPreflightListenEventAccess() }
+
+    /// Recreate the tap, e.g. after Input Monitoring was granted while we were running.
+    func restart() -> Bool {
+        if let port {
+            CGEvent.tapEnable(tap: port, enable: false)
+            CFMachPortInvalidate(port)
+        }
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        port = nil
+        source = nil
+        heldModifiers = []
+        return start()
+    }
 
     /// Returns false when permission isn't granted yet; safe to call again later.
     func start() -> Bool {
@@ -25,7 +43,9 @@ final class InputTap {
                                            eventsOfInterest: mask, callback: inputTapCallback,
                                            userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
         // ponytail: tap runs on the main run loop; move to its own thread if UI work ever delays clicks.
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+        let source = CFMachPortCreateRunLoopSource(nil, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        self.source = source
         CGEvent.tapEnable(tap: port, enable: true)
         self.port = port
         return true

@@ -51,11 +51,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if isUIVisible { pushState() } // refresh counters after being hidden
     }
 
+    private var canHearKeys = false
+
+    /// Mouse events flow without permission, keys don't: keep checking until macOS says keys are allowed.
     private func startTapWhenPermitted() {
-        let started = tap.start()
+        if !InputTap.canHearKeys { CGRequestListenEventAccess() } // registers us in Input Monitoring + prompts once
+        _ = tap.start()
+        canHearKeys = InputTap.canHearKeys
         pushState()
-        guard !started else { return }
-        Timer.scheduledTimer(withTimeInterval: PERMISSION_RETRY_SECONDS, repeats: false) { [weak self] _ in self?.startTapWhenPermitted() }
+        Timer.scheduledTimer(withTimeInterval: PERMISSION_RETRY_SECONDS, repeats: true) { [weak self] _ in self?.recheckPermission() }
+    }
+
+    private func recheckPermission() {
+        let granted = InputTap.canHearKeys
+        guard granted != canHearKeys || !tap.isRunning else { return }
+        canHearKeys = granted
+        _ = tap.restart() // a tap created before the grant may keep missing keys
+        pushState()
     }
 
     // MARK: input -> sound
@@ -157,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             "enabled": settings.enabled, "mouseEnabled": settings.mouseEnabled,
             "keyboardProfile": settings.keyboardProfile.id, "mouseProfile": settings.mouseProfile.id,
             "keyboardVolume": settings.keyboardVolume, "mouseVolume": settings.mouseVolume, "pitchWobble": settings.pitchWobble,
-            "permission": tap.isRunning, "keyCount": keyCount, "clickCount": clickCount,
+            "permission": canHearKeys && tap.isRunning, "keyCount": keyCount, "clickCount": clickCount,
             "keyboardProfiles": RECIPES.map { ["id": $0.id, "name": $0.name, "family": $0.family] },
             "mouseProfiles": MOUSE_RECIPES.map { ["id": $0.id, "name": $0.name] },
             "mutedApps": muted.sorted(), "frontApp": frontApp,
