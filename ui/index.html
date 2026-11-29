@@ -4,96 +4,141 @@
   <meta charset="utf-8">
   <title>MechForAll</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="parts.css">
 </head>
 <body>
-  <!-- hand-drawn "boiling line": three slightly different wobbles, cycled by CSS -->
-  <svg class="defs" aria-hidden="true">
-    <filter id="wobble-0"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="1" seed="2"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
-    <filter id="wobble-1"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="1" seed="9"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
-    <filter id="wobble-2"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="1" seed="17"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
-  </svg>
+  <!-- ticker band doubles as the window's drag strip; traffic lights sit on it -->
+  <div class="ticker" aria-hidden="true"><div class="ticker-track" id="ticker"></div></div>
 
-  <main class="mat">
-    <div class="mat-ruler" id="mat-ruler" aria-hidden="true"></div>
+  <div class="app">
+    <header class="head">
+      <div class="logo">
+        <h1>mech<span class="for">for</span>all</h1>
+        <p class="hand">every keyboard <i>(and mouse)</i> deserves a little thock.</p>
+      </div>
 
-    <article class="sheet">
-      <span class="tape tape-a" aria-hidden="true"></span>
-      <span class="tape tape-b" aria-hidden="true"></span>
-      <div class="zones zones-top" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
-      <div class="zones zones-left" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div>
+      <button class="ticket" id="here" type="button">
+        <span class="ticket-dot" aria-hidden="true"></span>
+        <span class="ticket-main" id="status">listening</span>
+        <span class="ticket-sub" id="here-label">everywhere</span>
+      </button>
 
-      <header class="head">
-        <div class="brand">
-          <h1 class="title">mech<span class="for">for</span>all</h1>
-          <svg class="underline boil" viewBox="0 0 260 14" preserveAspectRatio="none" aria-hidden="true">
-            <path pathLength="1" d="M3 9 C 50 4, 110 12, 160 7 S 230 3, 257 8"/>
+      <div class="power-wrap">
+        <span class="fig">master</span>
+        <button class="power" id="power" type="button" aria-pressed="true" aria-label="All sounds on"><span id="power-word">ON</span></button>
+      </div>
+    </header>
+
+    <section class="left">
+      <div class="desk" aria-label="Your keyboard and mouse">
+        <span class="tab-label">fig. 1 — the desk</span>
+
+        <div class="buddy" id="buddy">
+          <p class="bubble" id="bubble">hi! I'm Clacky. type anything, anywhere.</p>
+          <svg class="mascot" id="mascot" viewBox="0 0 100 100" role="img" aria-label="Clacky, the keycap mascot">
+            <ellipse class="m-shadow" cx="50" cy="94" rx="30" ry="4"/>
+            <g class="m-body">
+              <rect class="m-foot" x="27" y="82" width="14" height="10" rx="5"/>
+              <rect class="m-foot" x="59" y="82" width="14" height="10" rx="5"/>
+              <path class="m-cap" d="M16 36 Q16 26 27 25 L73 25 Q84 26 84 36 L88 78 Q88 88 78 88 L22 88 Q12 88 12 78 Z"/>
+              <rect class="m-top" x="23" y="18" width="54" height="50" rx="12"/>
+              <g class="m-eyes">
+                <g class="m-open"><g class="m-pupils"><ellipse cx="40" cy="41" rx="4.6" ry="6.2"/><ellipse cx="60" cy="41" rx="4.6" ry="6.2"/><circle class="m-glint" cx="38.4" cy="38.6" r="1.7"/><circle class="m-glint" cx="58.4" cy="38.6" r="1.7"/></g></g>
+                <g class="m-sleep"><path d="M34 42 Q40 46 46 42"/><path d="M54 42 Q60 46 66 42"/></g>
+                <g class="m-dizzy"><path d="M35 37 L43 42 L35 47"/><path d="M65 37 L57 42 L65 47"/></g>
+              </g>
+              <ellipse class="m-blush" cx="31" cy="52" rx="5.5" ry="3.2"/>
+              <ellipse class="m-blush" cx="69" cy="52" rx="5.5" ry="3.2"/>
+              <path class="m-smile" d="M45 53 Q50 58 55 53"/>
+              <g class="m-ooh"><ellipse cx="50" cy="55" rx="4.4" ry="5.2"/><ellipse class="m-tongue" cx="50" cy="58" rx="2.6" ry="1.6"/></g>
+              <path class="m-flat" d="M45 55 L55 55"/>
+            </g>
+            <text class="m-z" x="80" y="18">z</text>
           </svg>
-          <p class="tagline">every keyboard deserves a little <em>thock</em>.</p>
         </div>
 
-        <table class="title-block" aria-label="Drawing details">
-          <tr><th>dwg no.</th><td>MFA-001</td><th>rev</th><td>0.1</td><th>scale</th><td>1 : 1</td></tr>
-          <tr><th>drawn</th><td>P. SAIYAD</td><th>sheet</th><td>01 / 01</td><th>status</th><td id="status" class="status">LISTENING</td></tr>
-        </table>
-      </header>
+        <div class="rig">
+          <div class="keyboard" id="keyboard"></div>
+          <svg class="mouse" id="mouse" viewBox="0 0 70 110" role="img" aria-label="Your mouse">
+            <path class="cable" d="M35 4 C 35 -12, 52 -10, 56 -24"/>
+            <path class="mouse-body" d="M35 4 C 60 4, 66 30, 66 60 C 66 92, 52 106, 35 106 C 18 106, 4 92, 4 60 C 4 30, 10 4, 35 4 Z"/>
+            <path class="mouse-btn" data-button="left" d="M35 4 C 12 4, 4 28, 4 46 L 35 46 Z"/>
+            <path class="mouse-btn" data-button="right" d="M35 4 C 58 4, 66 28, 66 46 L 35 46 Z"/>
+            <g class="mouse-wheel" data-button="middle">
+              <rect x="30" y="14" width="10" height="20" rx="5"/>
+              <g class="wheel-ridges" id="wheel"><path d="M31 18 H39 M31 22 H39 M31 26 H39 M31 30 H39 M31 34 H39 M31 14 H39"/></g>
+            </g>
+          </svg>
+        </div>
 
-      <section class="figure" aria-label="Keyboard">
-        <p class="fig-label">fig. 1 — elevation, <b>your</b> keyboard</p>
-        <p class="hint" aria-hidden="true">
-          go on, type in any app
-          <svg class="arrow boil" viewBox="0 0 80 60"><path pathLength="1" d="M70 6 C 74 30, 50 46, 14 46"/><path pathLength="1" d="M24 36 L 12 46 L 25 55"/></svg>
-        </p>
-        <div class="keyboard boil" id="keyboard"></div>
-        <div class="dimension" aria-hidden="true"><span>fits any board: keychron, logitech, the laptop one, that $9 one…</span></div>
+        <p class="any-board hand">fits any board: keychron, logitech, the laptop one, that $9 one…</p>
         <div class="pops" id="pops" aria-hidden="true"></div>
 
         <div class="permission" id="permission" hidden>
-          <span class="tape tape-note" aria-hidden="true"></span>
-          <h2>hold on ✋</h2>
-          <p>macOS wants your OK before I can hear keys. I only notice <u>which</u> key went down, never what you write.</p>
-          <ol>
+          <span class="tape" aria-hidden="true"></span>
+          <h2>I can't hear you!</h2>
+          <p>macOS wants your OK first. I only notice <u>which</u> key or button went down, never what you type.</p>
+          <ol class="hand">
             <li>open <b>Input Monitoring</b></li>
             <li>switch on <b>MechForAll</b></li>
             <li>come back, I'll notice by myself</li>
           </ol>
-          <button class="ink-btn" id="grant" type="button">open settings →</button>
-          <span class="waiting">waiting<span>.</span><span>.</span><span>.</span></span>
+          <button class="chunky" id="grant" type="button">open settings →</button>
         </div>
-      </section>
+      </div>
 
-      <aside class="switches" aria-label="Switch sounds">
-        <p class="fig-label">fig. 2 — pick a switch</p>
-        <ul class="notes" id="notes"></ul>
-      </aside>
+      <div class="stats">
+        <div class="stat stat--butter"><span class="fig">keys</span><strong id="key-count">0</strong></div>
+        <div class="stat stat--sky"><span class="fig">clicks</span><strong id="click-count">0</strong></div>
+        <div class="stat stat--pink"><span class="fig">wpm, live</span><strong id="wpm">0</strong><span class="wpm-bar" aria-hidden="true"><i id="wpm-bar"></i></span></div>
+      </div>
+    </section>
 
-      <footer class="controls">
-        <button class="stamp" id="power" type="button" aria-pressed="true" aria-label="Sound on">
-          <span class="stamp-small">sound</span>
-          <strong class="stamp-big" id="power-word">ON</strong>
-          <span class="stamp-small" id="stamp-date"></span>
-        </button>
-
-        <div class="volume">
-          <label class="fig-label" for="volume">fig. 3 — loudness</label>
-          <div class="ruler">
-            <div class="ruler-fill" aria-hidden="true"></div>
-            <div class="ruler-ticks" aria-hidden="true"></div>
-            <div class="ruler-nums" id="ruler-nums" aria-hidden="true"></div>
-            <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7">
-          </div>
+    <aside class="shop" aria-label="Sound shop">
+      <div class="shop-head">
+        <h2>sound shop</h2>
+        <div class="seg" role="tablist" aria-label="Device">
+          <button role="tab" type="button" data-tab="keyboard" aria-selected="true">keyboard <b id="kb-n">0</b></button>
+          <button role="tab" type="button" data-tab="mouse" aria-selected="false">mouse <b id="ms-n">0</b></button>
         </div>
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Filter by feel"></div>
+      <ul class="cards" id="cards"></ul>
+    </aside>
 
-        <div class="counter">
-          <span class="fig-label">keystrokes</span>
-          <strong id="count">0</strong>
-          <span class="hand">this session</span>
-        </div>
-      </footer>
+    <footer class="mixer">
+      <label class="knob">
+        <span class="fig">keyboard volume <output id="kv-out">70</output></span>
+        <input type="range" id="kv" min="0" max="1" step="0.01" value="0.7" style="--fill: var(--tomato)">
+      </label>
+      <div class="knob">
+        <span class="fig">
+          <label for="mv">mouse volume <output id="mv-out">70</output></label>
+          <label class="switch"><input type="checkbox" id="mouse-on" role="switch" checked aria-label="Mouse sounds"><i aria-hidden="true"></i></label>
+        </span>
+        <input type="range" id="mv" min="0" max="1" step="0.01" value="0.7" style="--fill: var(--sky-deep)">
+      </div>
+      <label class="knob">
+        <span class="fig">pitch wobble <output id="pw-out">±4%</output></span>
+        <input type="range" id="pw" min="0" max="0.2" step="0.005" value="0.04" style="--fill: var(--mint)">
+        <span class="ends hand" aria-hidden="true"><i>robot</i><i>a bit tipsy</i></span>
+      </label>
+      <button class="chunky quiet-btn" id="open-quiet" type="button">quiet apps <b id="quiet-n">0</b></button>
+    </footer>
+  </div>
 
-      <p class="signature">drawn at the desk of <a href="https://ftprince.in" id="portfolio" target="_blank" rel="noopener">ftprince.in</a></p>
-    </article>
-  </main>
+  <dialog class="quiet" id="quiet" aria-labelledby="quiet-title">
+    <h2 id="quiet-title">quiet apps</h2>
+    <p class="hand">no clacks while these are in front: zoom calls, games, that one meeting.</p>
+    <ul class="apps" id="apps"><li class="apps-empty hand">asking macOS who's running…</li></ul>
+    <form method="dialog"><button class="chunky">done</button></form>
+  </dialog>
 
+  <p class="signature hand">made at the desk of <a href="https://ftprince.in" id="portfolio" target="_blank" rel="noopener">ftprince.in</a></p>
+
+  <script src="data.js"></script>
+  <script src="effects.js"></script>
+  <script src="mascot.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

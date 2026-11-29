@@ -1,0 +1,52 @@
+'use strict'
+// Static data shared by the UI. Profile ids/names come from native; this only adds looks + words.
+
+// [label, macOS key code, width in units]. ANSI Mac layout, 15u wide.
+const F = (n, code) => [`F${n}`, code, 1.125]
+const KEY_ROWS = [
+  [['esc', 53, 1.5], F(1, 122), F(2, 120), F(3, 99), F(4, 118), F(5, 96), F(6, 97), F(7, 98), F(8, 100), F(9, 101), F(10, 109), F(11, 103), F(12, 111)],
+  [['`', 50], ['1', 18], ['2', 19], ['3', 20], ['4', 21], ['5', 23], ['6', 22], ['7', 26], ['8', 28], ['9', 25], ['0', 29], ['-', 27], ['=', 24], ['delete', 51, 2]],
+  [['tab', 48, 1.5], ['q', 12], ['w', 13], ['e', 14], ['r', 15], ['t', 17], ['y', 16], ['u', 32], ['i', 34], ['o', 31], ['p', 35], ['[', 33], [']', 30], ['\\', 42, 1.5]],
+  [['caps', 57, 1.75], ['a', 0], ['s', 1], ['d', 2], ['f', 3], ['g', 5], ['h', 4], ['j', 38], ['k', 40], ['l', 37], [';', 41], ["'", 39], ['return', 36, 2.25]],
+  [['shift', 56, 2.25], ['z', 6], ['x', 7], ['c', 8], ['v', 9], ['b', 11], ['n', 45], ['m', 46], [',', 43], ['.', 47], ['/', 44], ['shift', 60, 2.75]],
+  [['fn', 63], ['⌃', 59], ['⌥', 58], ['⌘', 55, 1.25], ['', 49, 4.5], ['⌘', 54, 1.25], ['⌥', 61], ['←', 123], ['↑', 126], ['↓', 125], ['→', 124]],
+]
+const RETURN_KEY = 36
+
+const FAMILIES = {
+  thocky: { label: 'thocky', chip: 'var(--mint-soft)', words: ['THOCK', 'tok', 'dunk', 'bonk'], wave: 'M2 10 C 8 -2, 14 -2, 20 10 S 34 18, 44 10' },
+  clacky: { label: 'clacky', chip: 'var(--butter)', words: ['CLACK!', 'tak', 'klak', 'tk!'], wave: 'M2 12 L8 2 L12 14 L18 4 L24 12 L30 6 L36 12 L44 10' },
+  clicky: { label: 'clicky', chip: 'var(--sky)', words: ['CLICK!', 'tik', 'klik', 'CLIK'], wave: 'M2 10 L10 10 L12 0 L14 16 L16 10 L28 10 L30 2 L32 14 L34 10 L44 10' },
+  silly: { label: 'silly', chip: 'var(--pink)', words: ['POP!', 'blip', 'boing', 'plip'], wave: 'M2 10 C 6 0, 10 0, 12 10 C 14 18, 20 18, 22 8 C 24 0, 32 2, 34 10 C 36 16, 42 16, 44 8' },
+  mouse: { label: 'mouse', chip: 'var(--lilac)', words: ['CLICK!', 'clk', 'tk'], wave: 'M2 10 L14 10 L16 2 L18 14 L20 10 L44 10' },
+}
+
+const WORDS_BY_ID = {
+  typewriter: { words: ['clak', 'chk', 'TAK'], enter: 'DING!' },
+  raindrop: { words: ['plip', 'drip', 'plop'] },
+  xylophone: { words: ['ting', 'tong', 'tang'] },
+  blip: { words: ['bleep', 'blip', 'bloop'] },
+  cardboard: { words: ['bmp', 'THUD', 'dub'] },
+  bubble: { words: ['POP!', 'blub', 'plop'] },
+  buckling: { words: ['CLANK', 'klak', 'ping!'] },
+  laptop: { words: ['tk', 'tik', 'tp'] },
+  silent: { words: ['shh', 'tf', 'pf'] },
+}
+
+const STAR_COLORS = ['var(--butter)', 'var(--pink)', 'var(--sky)', 'var(--mint-soft)']
+
+const TICKER_TEXT = ['MECH FOR ALL', '<b>ANY</b> KEYBOARD', '<b>ANY</b> MOUSE', '16 VOICES', 'WHEEL TICKS', 'QUIET APPS', 'MADE AT FTPRINCE.IN']
+
+// Used only when opened in a plain browser (no native shell): mirrors the native list.
+const DEMO_STATE = {
+  keyboardProfiles: [
+    ['thock', 'Creamy Thock', 'thocky'], ['marble', 'Marble Thock', 'thocky'], ['topre', 'Topre Dome', 'thocky'],
+    ['silent', 'Silent Linear', 'thocky'], ['holy', 'Holy Bump', 'thocky'], ['tactile', 'Tactile Bump', 'clacky'],
+    ['clack', 'Clacky ABS', 'clacky'], ['laptop', 'Laptop Scissor', 'clacky'], ['clicky', 'Clicky Blue', 'clicky'],
+    ['buckling', 'Buckling Spring', 'clicky'], ['typewriter', 'Typewriter', 'clicky'], ['bubble', 'Bubble Pop', 'silly'],
+    ['raindrop', 'Raindrop', 'silly'], ['xylophone', 'Toy Xylophone', 'silly'], ['blip', '8-bit Blip', 'silly'],
+    ['cardboard', 'Cardboard Box', 'silly'],
+  ].map(([id, name, family]) => ({ id, name, family })),
+  mouseProfiles: [['office', 'Office Click'], ['gamer', 'Gamer Optical'], ['silent', 'Silent Click'], ['bubble', 'Bubble Mouse']]
+    .map(([id, name]) => ({ id, name })),
+}

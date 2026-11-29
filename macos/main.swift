@@ -8,8 +8,6 @@ private let MAT_COLOR = NSColor(red: 0x1d / 255.0, green: 0x4a / 255.0, blue: 0x
 private let INPUT_MONITORING_URL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!
 private let PORTFOLIO_URL = URL(string: "https://ftprince.in")!
 
-private enum Pref { static let enabled = "enabled", volume = "volume", profile = "profile" }
-
 /// The web UI covers the whole window, so let its top strip drag the window.
 final class DragWebView: WKWebView {
     override func mouseDown(with event: NSEvent) {
@@ -23,28 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var webView: WKWebView!
     private var statusItem: NSStatusItem!
     private let sound = SoundEngine()
-    private let tap = KeyTap()
-    private let prefs = UserDefaults.standard
+    private let tap = InputTap()
+    private let settings = Settings()
+    private let front = FrontApp()
     private var keyCount = 0
-
-    // MARK: settings
-
-    private var isEnabled: Bool {
-        get { prefs.object(forKey: Pref.enabled) as? Bool ?? true }
-        set { prefs.set(newValue, forKey: Pref.enabled); pushState() }
-    }
-    private var volume: Double {
-        get { prefs.object(forKey: Pref.volume) as? Double ?? 0.7 }
-        set { prefs.set(min(max(newValue, 0), 1), forKey: Pref.volume); pushState() }
-    }
-    private var recipe: Recipe {
-        RECIPES.first { $0.id == prefs.string(forKey: Pref.profile) } ?? RECIPES[0]
-    }
-    private func selectProfile(_ id: String) {
-        guard RECIPES.contains(where: { $0.id == id }) else { return }
-        prefs.set(id, forKey: Pref.profile)
-        pushState()
-    }
+    private var clickCount = 0
 
     // MARK: lifecycle
 
@@ -52,7 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         buildMainMenu()
         buildWindow()
         buildStatusItem()
-        tap.onKey = { [weak self] code, down in self?.keyEvent(code, isDown: down, echoToUI: true) }
+        tap.onKey = { [weak self] code, down in self?.keyEvent(code, isDown: down, echo: true) }
+        tap.onMouse = { [weak self] button, down in self?.mouseEvent(button, isDown: down, echo: true) }
+        tap.onScroll = { [weak self] dir in self?.scrollEvent(dir, echo: true) }
+        front.onChange = { [weak self] in self?.pushState() }
         startTapWhenPermitted()
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -64,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func windowDidChangeOcclusionState(_ notification: Notification) {
-        if window.occlusionState.contains(.visible) { pushState() } // refresh counter after being hidden
+        if isUIVisible { pushState() } // refresh counters after being hidden
     }
 
     private func startTapWhenPermitted() {
@@ -74,45 +58,111 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         Timer.scheduledTimer(withTimeInterval: PERMISSION_RETRY_SECONDS, repeats: false) { [weak self] _ in self?.startTapWhenPermitted() }
     }
 
-    // MARK: keys
+    // MARK: input -> sound
 
-    private func keyEvent(_ code: Int, isDown: Bool, echoToUI: Bool) {
+    private var isUIVisible: Bool { window.isVisible && window.occlusionState.contains(.visible) }
+    private var isQuietHere: Bool { front.currentBundleId.map(settings.mutedApps.contains) ?? false }
+    private func canPlay(mouse: Bool) -> Bool { settings.enabled && (!mouse || settings.mouseEnabled) && !isQuietHere }
+
+    private func keyEvent(_ code: Int, isDown: Bool, echo: Bool) {
         if isDown { keyCount += 1 }
-        if isEnabled { sound.play(recipe, keyCode: code, isDown: isDown, volume: Float(volume)) }
-        guard echoToUI, window.isVisible, window.occlusionState.contains(.visible) else { return }
-        webView.evaluateJavaScript("window.mech && mech.key(\(code), \(isDown), \(keyCount))")
+        if canPlay(mouse: false) {
+            let r = settings.keyboardProfile, cls = keyClass(for: code), v = variant(for: code)
+            sound.play("k/\(r.id)/\(cls)/\(isDown)/\(v)", volume: Float(settings.keyboardVolume), wobble: Float(settings.pitchWobble)) {
+                synthesize(r, keyClass: cls, isDown: isDown, variant: v)
+            }
+        }
+        if echo && isUIVisible { js("mech.key(\(code), \(isDown), \(keyCount))") }
+    }
+
+    private func mouseEvent(_ button: MouseButton, isDown: Bool, echo: Bool) {
+        if isDown { clickCount += 1 }
+        playMouse(.click(button, isDown: isDown), key: "\(button)/\(isDown)")
+        if echo && isUIVisible { js("mech.mouse('\(button.rawValue)', \(isDown), \(clickCount))") }
+    }
+
+    private func scrollEvent(_ direction: Int, echo: Bool) {
+        playMouse(.scroll, key: "scroll")
+        if echo && isUIVisible { js("mech.scroll(\(direction))") }
+    }
+
+    private func playMouse(_ s: MouseSound, key: String) {
+        guard canPlay(mouse: true) else { return }
+        let r = settings.mouseProfile, v = Int.random(in: 0..<MOUSE_VARIANTS)
+        sound.play("m/\(r.id)/\(key)/\(v)", volume: Float(settings.mouseVolume), wobble: Float(settings.pitchWobble)) {
+            synthesize(r, mouse: s, variant: v)
+        }
     }
 
     // MARK: bridge (JS -> native). Everything from the web view is validated here.
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else { return }
+        let bool = body["value"] as? Bool, number = body["value"] as? Double, string = body["value"] as? String
         switch cmd {
-        case "ready": pushState()
-        case "setEnabled": if let v = body["value"] as? Bool { isEnabled = v }
-        case "setVolume": if let v = body["value"] as? Double, v.isFinite { volume = v }
-        case "setProfile": if let id = body["value"] as? String { selectProfile(id) }
+        case "ready": break
+        case "setEnabled": if let bool { settings.enabled = bool }
+        case "setMouseEnabled": if let bool { settings.mouseEnabled = bool }
+        case "setKeyboardProfile": if let string { settings.setKeyboardProfile(string) }
+        case "setMouseProfile": if let string { settings.setMouseProfile(string) }
+        case "setKeyboardVolume": if let number { settings.keyboardVolume = number }
+        case "setMouseVolume": if let number { settings.mouseVolume = number }
+        case "setPitchWobble": if let number { settings.pitchWobble = number }
         case "press":
-            if let code = body["code"] as? Int, (0...127).contains(code), let down = body["down"] as? Bool {
-                keyEvent(code, isDown: down, echoToUI: false)
+            if let code = body["code"] as? Int, (0...127).contains(code), let down = body["down"] as? Bool { keyEvent(code, isDown: down, echo: false) }
+            return
+        case "mousePress":
+            if let raw = body["button"] as? String, let button = MouseButton(rawValue: raw), let down = body["down"] as? Bool {
+                mouseEvent(button, isDown: down, echo: false)
+            }
+            return
+        case "mouseScroll": scrollEvent(1, echo: false); return
+        case "listApps": pushApps(); return
+        case "setAppMuted":
+            if let id = body["bundleId"] as? String, isValidBundleId(id), let muted = body["muted"] as? Bool {
+                settings.setApp(id, muted: muted)
+                pushApps()
             }
         case "openPermissions":
             CGRequestListenEventAccess()
             NSWorkspace.shared.open(INPUT_MONITORING_URL)
-        case "openPortfolio": NSWorkspace.shared.open(PORTFOLIO_URL)
-        default: NSLog("MechForAll: unknown bridge command \(cmd)")
+            return
+        case "openPortfolio": NSWorkspace.shared.open(PORTFOLIO_URL); return
+        default: NSLog("MechForAll: unknown bridge command \(cmd)"); return
         }
+        pushState()
     }
 
+    // MARK: native -> JS
+
+    private func js(_ call: String) {
+        webView?.evaluateJavaScript("window.mech && \(call)")
+    }
+
+    private func pushJSON(_ fn: String, _ value: Any) {
+        guard let data = try? JSONSerialization.data(withJSONObject: value), let json = String(data: data, encoding: .utf8) else { return }
+        js("mech.\(fn)(\(json))")
+    }
+
+    private func pushApps() { pushJSON("apps", appList(muted: settings.mutedApps)) }
+
     private func pushState() {
-        guard webView != nil else { return }
-        let state: [String: Any] = [
-            "enabled": isEnabled, "volume": volume, "profile": recipe.id, "count": keyCount,
-            "permission": tap.isRunning, "profiles": RECIPES.map { ["id": $0.id, "name": $0.name] },
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: state), let json = String(data: data, encoding: .utf8) else { return }
-        webView.evaluateJavaScript("window.mech && mech.state(\(json))")
-        statusItem?.button?.appearsDisabled = !isEnabled
+        let muted = settings.mutedApps
+        let other = front.lastOther
+        let frontApp: Any = other.map { app -> [String: Any] in
+            let id = app.bundleIdentifier ?? ""
+            return ["name": app.localizedName ?? id, "bundleId": id, "muted": muted.contains(id)]
+        } ?? NSNull()
+        pushJSON("state", [
+            "enabled": settings.enabled, "mouseEnabled": settings.mouseEnabled,
+            "keyboardProfile": settings.keyboardProfile.id, "mouseProfile": settings.mouseProfile.id,
+            "keyboardVolume": settings.keyboardVolume, "mouseVolume": settings.mouseVolume, "pitchWobble": settings.pitchWobble,
+            "permission": tap.isRunning, "keyCount": keyCount, "clickCount": clickCount,
+            "keyboardProfiles": RECIPES.map { ["id": $0.id, "name": $0.name, "family": $0.family] },
+            "mouseProfiles": MOUSE_RECIPES.map { ["id": $0.id, "name": $0.name] },
+            "mutedApps": muted.sorted(), "frontApp": frontApp,
+        ] as [String: Any])
+        statusItem?.button?.appearsDisabled = !settings.enabled
     }
 
     // MARK: window + menus
@@ -168,30 +218,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func buildStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "MechForAll")
-        statusItem.button?.appearsDisabled = !isEnabled
+        statusItem.button?.appearsDisabled = !settings.enabled
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        let toggle = menu.addItem(withTitle: "Sounds On", action: #selector(toggleEnabled), keyEquivalent: "")
-        toggle.state = isEnabled ? .on : .off
-        menu.addItem(.separator())
-        for r in RECIPES {
-            let item = menu.addItem(withTitle: r.name, action: #selector(pickProfile(_:)), keyEquivalent: "")
-            item.representedObject = r.id
-            item.state = r.id == recipe.id ? .on : .off
-        }
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Open MechForAll…", action: #selector(showWindow), keyEquivalent: "")
-        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
-        menu.items.filter { $0.action != #selector(NSApplication.terminate(_:)) }.forEach { $0.target = self }
+    private func item(_ title: String, _ action: Selector, on: Bool = false, value: String? = nil) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.state = on ? .on : .off
+        item.representedObject = value
+        return item
     }
 
-    @objc private func toggleEnabled() { isEnabled.toggle() }
-    @objc private func pickProfile(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { selectProfile(id) } }
+    private func submenu(_ title: String, _ recipes: [Recipe], selected: String, _ action: Selector) -> NSMenuItem {
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        parent.submenu = NSMenu()
+        recipes.forEach { parent.submenu!.addItem(item($0.name, action, on: $0.id == selected, value: $0.id)) }
+        return parent
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(item("Sounds On", #selector(toggleEnabled), on: settings.enabled))
+        menu.addItem(item("Mouse Sounds", #selector(toggleMouse), on: settings.mouseEnabled))
+        if let app = front.lastOther, let id = app.bundleIdentifier {
+            menu.addItem(item("Mute in \(app.localizedName ?? id)", #selector(toggleMuteApp(_:)), on: settings.mutedApps.contains(id), value: id))
+        }
+        menu.addItem(.separator())
+        menu.addItem(submenu("Keyboard", RECIPES, selected: settings.keyboardProfile.id, #selector(pickKeyboard(_:))))
+        menu.addItem(submenu("Mouse", MOUSE_RECIPES, selected: settings.mouseProfile.id, #selector(pickMouse(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item("Open MechForAll…", #selector(showWindow)))
+        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+    }
+
+    @objc private func toggleEnabled() { settings.enabled.toggle(); pushState() }
+    @objc private func toggleMouse() { settings.mouseEnabled.toggle(); pushState() }
+    @objc private func toggleMuteApp(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        settings.setApp(id, muted: !settings.mutedApps.contains(id))
+        pushState()
+        pushApps()
+    }
+    @objc private func pickKeyboard(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { settings.setKeyboardProfile(id); pushState() } }
+    @objc private func pickMouse(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { settings.setMouseProfile(id); pushState() } }
 }
 
 if CommandLine.arguments.contains("--selftest") { runSelfTest() }

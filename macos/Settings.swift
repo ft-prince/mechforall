@@ -1,0 +1,55 @@
+import Foundation
+
+let PITCH_WOBBLE_RANGE = 0.0...0.2
+let MAX_BUNDLE_ID_LENGTH = 255
+
+/// UserDefaults with defaults + clamping. Setters ignore invalid input.
+final class Settings {
+    private let d = UserDefaults.standard
+
+    var enabled: Bool {
+        get { d.object(forKey: "enabled") as? Bool ?? true }
+        set { d.set(newValue, forKey: "enabled") }
+    }
+    var mouseEnabled: Bool {
+        get { d.object(forKey: "mouseEnabled") as? Bool ?? true }
+        set { d.set(newValue, forKey: "mouseEnabled") }
+    }
+    var keyboardVolume: Double { // falls back to the v0.1 "volume" key
+        get { d.object(forKey: "keyboardVolume") as? Double ?? d.object(forKey: "volume") as? Double ?? 0.7 }
+        set { if newValue.isFinite { d.set(min(max(newValue, 0), 1), forKey: "keyboardVolume") } }
+    }
+    var mouseVolume: Double {
+        get { d.object(forKey: "mouseVolume") as? Double ?? 0.6 }
+        set { if newValue.isFinite { d.set(min(max(newValue, 0), 1), forKey: "mouseVolume") } }
+    }
+    var pitchWobble: Double {
+        get { d.object(forKey: "pitchWobble") as? Double ?? 0.04 }
+        set { if newValue.isFinite { d.set(min(max(newValue, PITCH_WOBBLE_RANGE.lowerBound), PITCH_WOBBLE_RANGE.upperBound), forKey: "pitchWobble") } }
+    }
+    var keyboardProfile: Recipe { // falls back to the v0.1 "profile" key
+        let id = d.string(forKey: "keyboardProfile") ?? d.string(forKey: "profile")
+        return RECIPES.first { $0.id == id } ?? RECIPES[0]
+    }
+    var mouseProfile: Recipe {
+        MOUSE_RECIPES.first { $0.id == d.string(forKey: "mouseProfile") } ?? MOUSE_RECIPES[0]
+    }
+    func setKeyboardProfile(_ id: String) {
+        if RECIPES.contains(where: { $0.id == id }) { d.set(id, forKey: "keyboardProfile") }
+    }
+    func setMouseProfile(_ id: String) {
+        if MOUSE_RECIPES.contains(where: { $0.id == id }) { d.set(id, forKey: "mouseProfile") }
+    }
+
+    var mutedApps: Set<String> { Set(d.stringArray(forKey: "mutedApps") ?? []) }
+    func setApp(_ bundleId: String, muted: Bool) {
+        guard isValidBundleId(bundleId) else { return }
+        let next = muted ? mutedApps.union([bundleId]) : mutedApps.subtracting([bundleId])
+        d.set(next.sorted(), forKey: "mutedApps")
+    }
+}
+
+func isValidBundleId(_ id: String) -> Bool {
+    !id.isEmpty && id.count <= MAX_BUNDLE_ID_LENGTH
+        && id.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || ".-_".unicodeScalars.contains($0) }
+}
