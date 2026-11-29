@@ -92,7 +92,7 @@ sealed partial class MainForm
             ["keyboardProfile"] = CurrentProfileId(settings.KeyboardProfileId, Recipes.KEYBOARD, CustomIds("keyboard")),
             ["mouseProfile"] = CurrentProfileId(settings.MouseProfileId, Recipes.MOUSE, CustomIds("mouse")),
             ["keyboardVolume"] = settings.KeyboardVolume, ["mouseVolume"] = settings.MouseVolume, ["pitchWobble"] = settings.PitchWobble,
-            ["permission"] = hook.IsRunning, ["keyCount"] = keyCount, ["clickCount"] = clickCount,
+            ["permission"] = hook.IsRunning, ["audioProblem"] = sound.Problem, ["keyCount"] = keyCount, ["clickCount"] = clickCount,
             ["keyboardProfiles"] = Recipes.KEYBOARD.Select(r => (object)new { id = r.Id, name = r.Name, family = r.Family }).Concat(PackProfiles("keyboard")),
             ["mouseProfiles"] = Recipes.MOUSE.Select(r => (object)new { id = r.Id, name = r.Name }).Concat(PackProfiles("mouse")),
             ["mutedApps"] = muted.Order(StringComparer.OrdinalIgnoreCase), ["frontApp"] = frontApp,

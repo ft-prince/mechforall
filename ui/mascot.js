@@ -19,6 +19,7 @@ const LINES = {
   off: "shh… I'm on mute",
   quiet: 'shh… quiet in {app}',
   blocked: "I can't hear you yet!",
+  noAudio: "I'm clacking but your speakers aren't answering.",
   heard: 'I can hear you! ✦',
   noFront: 'tap me while another app is in front to hush it there',
 }

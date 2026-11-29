@@ -15,6 +15,7 @@ static class Program
         }
         using var mutex = new Mutex(true, INSTANCE_MUTEX, out bool isFirst);
         if (!isFirst) return 0; // ponytail: second launch just exits; bring-to-front via IPC if users ask
+        Log.Info($"MechForAll {Application.ProductVersion} starting on {Environment.OSVersion}");
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

@@ -6,7 +6,13 @@ namespace MechForAll;
 
 sealed partial class MainForm : Form
 {
-    static readonly Size WINDOW_SIZE = new(1040, 700);
+    /// Sizes are logical (96-dpi) pixels = CSS pixels in the page; scaled to the monitor's DPI before use.
+    /// A 150 % laptop would otherwise hand the page two thirds of the width it was designed for.
+    static readonly Size WINDOW_SIZE = new(1200, 760);
+    /// The smallest page the layout is drawn for. A smaller window zooms the page out instead of breaking it.
+    static readonly Size DESIGN_MIN = new(1040, 660);
+    static readonly Size WINDOW_MIN = new(720, 460);
+    const float LOGICAL_DPI = 96f;
     static readonly Color MAT_COLOR = Color.FromArgb(0x1d, 0x4a, 0x42);
     const string UI_HOST = "app.mechforall"; // virtual host the ui folder is served from (never hits the network)
     const string PORTFOLIO_URL = "https://ftprince.in";
@@ -41,10 +47,9 @@ sealed partial class MainForm : Form
     {
         this.startHidden = startHidden;
         Text = "MechForAll";
-        ClientSize = WINDOW_SIZE;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
-        StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        StartPosition = FormStartPosition.Manual;
+        FitToScreen();
         BackColor = MAT_COLOR;
         Icon = AppIcon();
         Controls.Add(web);
@@ -66,6 +71,7 @@ sealed partial class MainForm : Form
         tricks.OnRecorded = (code, mods) => PushJson("recorded", new { keyCode = code, modifiers = mods });
         ConfigureTricks();
         front.OnChange = () => { if (IsUIVisible) PushState(); };
+        sound.OnProblemChanged = () => { if (IsUIVisible) PushState(); };
         hook.Start();
         watchdog.Tick += (_, _) => CheckHooks();
         watchdog.Start();
@@ -134,6 +140,7 @@ sealed partial class MainForm : Form
         core.NewWindowRequested += (_, e) => e.Handled = true; // links never open browser windows inside the app
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith($"https://{UI_HOST}/")) e.Cancel = true; };
         core.WebMessageReceived += (_, e) => OnMessage(e.WebMessageAsJson);
+        FitZoom();
         core.Navigate($"https://{UI_HOST}/index.html");
     }
 
@@ -188,9 +195,39 @@ sealed partial class MainForm : Form
         catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { Log.Warn("couldn't resume web view: " + e.Message); }
     }
 
+    float DpiScale => DeviceDpi / LOGICAL_DPI;
+
+    /// Default size in this monitor's pixels, never bigger than the screen it opens on (minus the taskbar).
+    void FitToScreen()
+    {
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        var frame = SizeFromClientSize(Size.Empty);
+        var want = LogicalToDeviceUnits(WINDOW_SIZE);
+        ClientSize = new(Math.Min(want.Width, area.Width - frame.Width), Math.Min(want.Height, area.Height - frame.Height));
+        MinimumSize = SizeFromClientSize(LogicalToDeviceUnits(WINDOW_MIN));
+        Location = new(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+    }
+
+    /// Below the design size, zoom the whole page out so it keeps its layout; at or above it, the layout stretches.
+    void FitZoom()
+    {
+        if (ClientSize.Width == 0 || ClientSize.Height == 0) return; // minimized
+        double cssW = ClientSize.Width / DpiScale, cssH = ClientSize.Height / DpiScale;
+        double zoom = Math.Min(1, Math.Min(cssW / DESIGN_MIN.Width, cssH / DESIGN_MIN.Height));
+        if (Math.Abs(web.ZoomFactor - zoom) > 0.001) web.ZoomFactor = zoom;
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e); // Windows moves/resizes us to its suggested rectangle
+        MinimumSize = SizeFromClientSize(LogicalToDeviceUnits(WINDOW_MIN));
+        FitZoom();
+    }
+
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
+        FitZoom();
         if (IsUIVisible) PushState();
     }
 

@@ -373,6 +373,7 @@ function renderHeader() {
   const front = state.frontApp
   const [main, sub, cls] =
     !state.permission ? (IS_WINDOWS ? ['not hearing keys', 'restart the listener below', 'is-blocked'] : ['needs your ok', 'click the sticker below', 'is-blocked'])
+    : state.audioProblem ? ['no sound', state.audioProblem, 'is-blocked']
     : !state.enabled ? ['off', 'press the big button', 'is-off']
     : front?.muted ? ['on · hushed', `quiet in ${front.name} · tap to unhush`, 'is-hushed']
     : front ? ['on', `clacking in ${front.name} · tap to hush`, '']
@@ -383,6 +384,7 @@ function renderHeader() {
 
   mascot.setQuiet(
     !state.permission ? mascot.lines.blocked
+    : state.audioProblem ? mascot.lines.noAudio
     : !state.enabled ? mascot.lines.off
     : front?.muted ? mascot.lines.quiet.replace('{app}', front.name)
     : null,

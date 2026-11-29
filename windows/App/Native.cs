@@ -101,6 +101,9 @@ static class Log
     static readonly string PATH = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MechForAll", "log.txt");
     const long MAX_BYTES = 512 * 1024;
 
+    /// Facts worth having in a bug report (which speakers, which mode), not problems.
+    public static void Info(string message) => Warn(message);
+
     public static void Warn(string message)
     {
         System.Diagnostics.Debug.WriteLine("MechForAll: " + message);

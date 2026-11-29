@@ -1,5 +1,6 @@
 // Plays short mono buffers through a pool of voices, mixed to stereo with pan + pitch wobble,
 // then a small-room reverb, out through WASAPI shared mode with a short buffer (same design as macOS).
+// The stream opens on demand and closes after a minute of silence, so a dead or missing device heals itself.
 using System.Collections.Concurrent;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
@@ -12,13 +13,15 @@ sealed class SoundEngine : IDisposable
 {
     const int VOICE_POOL_SIZE = 24;     // simultaneous sounds before the oldest gets cut
     const float VELOCITY_MIN = 0.85f;   // random 85–100 % per hit, like real fingers
-    const int LATENCY_MS = 20;          // WASAPI shared-mode buffer; lower starts to crackle on some drivers
     const float MAX_ROOM_WET = 0.3f;
-    const int MIN_RESTART_GAP_MS = 2000; // a device that keeps dying must not spin us in a restart loop
+    const int RETRY_MS = 2000;          // a device that keeps failing must not spin us in a reopen loop
     /// An open WASAPI stream counts as "audio in use" and blocks idle sleep, so after this long without a
-    /// sound the stream pauses; the next sound resumes it before mixing (same as macOS).
+    /// sound the stream is closed; the next sound reopens it before mixing (same as macOS).
     const int AUDIO_IDLE_MS = 60_000;
     const int IDLE_CHECK_MS = 10_000;
+    /// Tried in order. Event-driven shared mode is the low-latency path; some USB, Bluetooth and older Realtek
+    /// drivers reject it or never signal the event, so a polled stream with a longer buffer is the fallback.
+    static readonly (bool EventSync, int LatencyMs)[] OUTPUT_MODES = [(true, 20), (false, 40), (false, 100)];
 
     readonly Mixer mixer = new(VOICE_POOL_SIZE);
     readonly ConcurrentDictionary<string, float[]> cache = new(); // filled on the UI thread and by background Warm()
@@ -26,67 +29,122 @@ sealed class SoundEngine : IDisposable
     readonly DeviceWatcher watcher;
     readonly SynchronizationContext ui;
     WasapiOut? output;
-    long lastRestartAt = long.MinValue / 2;
+    long lastOpenAttempt = long.MinValue / 2;
     long lastSoundAt = Environment.TickCount64;
     readonly System.Windows.Forms.Timer idle = new() { Interval = IDLE_CHECK_MS };
+    readonly System.Windows.Forms.Timer retry = new() { Interval = RETRY_MS };
     bool disposed;
+
+    /// Set when the speakers can't be opened (null = playing fine). Shown in the UI so silence is never a mystery.
+    public string? Problem { get; private set; }
+    /// Fired on the UI thread whenever Problem changes.
+    public Action? OnProblemChanged;
 
     public SoundEngine()
     {
-        // Restart must run on the UI thread (same thread as Play); a pool-thread fallback would race.
+        // Open/close must run on the UI thread (same thread as Play); a pool-thread fallback would race.
         ui = SynchronizationContext.Current ?? throw new InvalidOperationException("SoundEngine must be created on the UI thread");
-        watcher = new DeviceWatcher(() => ui.Post(_ => Restart(), null));
+        watcher = new DeviceWatcher(() => ui.Post(_ => Reopen(), null));
         devices.RegisterEndpointNotificationCallback(watcher);
-        Restart();
-        idle.Tick += (_, _) => PauseIfIdle();
+        idle.Tick += (_, _) => CloseIfIdle();
+        retry.Tick += (_, _) => { retry.Stop(); EnsureOutput(); };
+        EnsureOutput();
         idle.Start();
     }
 
-    void PauseIfIdle()
+    void CloseIfIdle()
     {
-        if (output is not { PlaybackState: PlaybackState.Playing } o || Environment.TickCount64 - lastSoundAt < AUDIO_IDLE_MS) return;
-        o.Pause(); // stops the audio client: Windows can sleep again; buffers and the device stay ready
+        if (output is null || Environment.TickCount64 - lastSoundAt < AUDIO_IDLE_MS) return;
+        Close(); // releases the audio client: Windows can sleep again. Buffers stay cached.
     }
 
-    /// Called before every sound so the first click after idle still plays.
+    /// Called before every sound so the first click after idle, or after a device hiccup, still plays.
     void Wake()
     {
         lastSoundAt = Environment.TickCount64;
-        if (output is { PlaybackState: PlaybackState.Paused } o) o.Play();
+        EnsureOutput();
     }
 
     /// 0…1, how much desk/room you hear around the switch.
     public double Room { set => mixer.Wet = (float)Math.Clamp(value, 0, 1) * MAX_ROOM_WET; }
 
     /// Headphones plugged, default device switched or the device vanished: reopen on the current default.
-    void Restart()
+    void Reopen()
     {
-        if (disposed) return;
+        Close();
+        lastOpenAttempt = long.MinValue / 2; // a device change is worth an immediate try
+        EnsureOutput();
+    }
+
+    void EnsureOutput()
+    {
+        if (disposed || output is { PlaybackState: PlaybackState.Playing }) return;
+        Close(); // stopped by an error, or never opened
         long now = Environment.TickCount64;
-        if (now - lastRestartAt < MIN_RESTART_GAP_MS) return;
-        lastRestartAt = now;
-        if (output is { } old) { old.PlaybackStopped -= OnStopped; old.Dispose(); }
-        output = null;
-        WasapiOut? o = null;
+        if (now - lastOpenAttempt < RETRY_MS) { retry.Start(); return; }
+        lastOpenAttempt = now;
+        output = Open();
+    }
+
+    WasapiOut? Open()
+    {
+        string device;
         try
         {
-            o = new WasapiOut(AudioClientShareMode.Shared, true, LATENCY_MS);
-            o.Init(mixer);
-            o.PlaybackStopped += OnStopped;
-            o.Play();
-            output = o;
+            using var d = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console);
+            using var client = d.AudioClient;
+            device = $"{d.FriendlyName} ({client.MixFormat})";
         }
-        catch (Exception e) // no device right now; the device watcher calls us again when one appears
+        catch (Exception e) // no output device at all; the device watcher calls us again when one appears
         {
-            Log.Warn("audio output failed to start: " + e.Message);
-            if (o is not null) { o.PlaybackStopped -= OnStopped; o.Dispose(); }
+            Log.Warn("no speakers or headphones found: " + e.Message);
+            SetProblem("no speakers or headphones found");
+            return null;
         }
+        foreach (var (eventSync, latency) in OUTPUT_MODES)
+        {
+            WasapiOut? o = null;
+            try
+            {
+                o = new WasapiOut(AudioClientShareMode.Shared, eventSync, latency);
+                o.Init(mixer);
+                o.PlaybackStopped += OnStopped;
+                o.Play();
+                Log.Info($"audio: {device}, {(eventSync ? "event" : "polled")} {latency} ms");
+                SetProblem(null);
+                return o;
+            }
+            catch (Exception e)
+            {
+                Log.Warn($"audio: {device} refused {(eventSync ? "event" : "polled")} {latency} ms: {e.Message}");
+                if (o is not null) { o.PlaybackStopped -= OnStopped; o.Dispose(); }
+            }
+        }
+        SetProblem("your speakers are busy or blocked · retrying");
+        retry.Start();
+        return null;
+    }
+
+    void Close()
+    {
+        if (output is not { } o) return;
+        output = null;
+        o.PlaybackStopped -= OnStopped;
+        try { o.Dispose(); }
+        catch (Exception e) { Log.Warn("audio close: " + e.Message); }
+    }
+
+    void SetProblem(string? problem)
+    {
+        if (problem == Problem) return;
+        Problem = problem;
+        OnProblemChanged?.Invoke();
     }
 
     void OnStopped(object? sender, StoppedEventArgs e)
     {
         if (e.Exception is not null) Log.Warn("audio stopped: " + e.Exception.Message);
-        if (!disposed) ui.Post(_ => Restart(), null);
+        if (!disposed) ui.Post(_ => { if (ReferenceEquals(sender, output)) EnsureOutput(); }, null);
     }
 
     /// Render sounds ahead of time on a worker thread, so the first press of each key never pays for synthesis.
@@ -145,8 +203,9 @@ sealed class SoundEngine : IDisposable
     {
         disposed = true;
         idle.Dispose();
+        retry.Dispose();
         devices.UnregisterEndpointNotificationCallback(watcher);
-        if (output is { } o) { o.PlaybackStopped -= OnStopped; o.Dispose(); }
+        Close();
         devices.Dispose();
     }
 
