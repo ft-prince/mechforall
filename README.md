@@ -10,12 +10,18 @@
 
 <p align="center">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-1e1b18?style=flat-square&logo=apple&logoColor=white">
-  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1d4a42?style=flat-square&logo=windows&logoColor=white">
-  <img alt="20 synthesized voices" src="https://img.shields.io/badge/voices-16%20keyboard%20%2B%204%20mouse-f8e08e?style=flat-square">
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-ff4a1c?style=flat-square&logo=windows&logoColor=white">
+  <img alt="20 synthesized voices" src="https://img.shields.io/badge/voices-16%20keyboard%20%2B%204%20mouse-e9e8e3?style=flat-square">
   <img alt="No network" src="https://img.shields.io/badge/network-none-ff6f59?style=flat-square">
 </p>
 
-<!-- demo video: video/out/mechforall-demo.mp4 -->
+<p align="center">
+  <img src="docs/screenshot.jpg" alt="The MechForAll window: a light aluminium unit with a cream screen showing your keyboard and mouse, keys lighting up orange as you type, voice keycaps grouped by family, and volume faders" width="900">
+</p>
+
+<p align="center">
+  ▶ <a href="site/video/mechforall-demo-web.mp4"><b>Watch the 1-minute demo</b></a>
+</p>
 
 MechForAll listens to key presses, clicks and wheel ticks system-wide and plays them back as a real-sounding board on your desk, in every app: while you code, write or game. No account, no telemetry, and no sample files: every sound is synthesized on your machine.
 
@@ -82,7 +88,7 @@ Both apps share the same UI (`ui/`), the same voices and the same behaviour. The
 Requires macOS 13 Ventura or newer (Apple silicon or Intel).
 
 1. Build it ([Building from source](#building-from-source)) or grab a release when one is published.
-2. Open **MechForAll**. If it can't hear your keys yet, Clacky shows a sticker with a button straight to the right settings page.
+2. Open **MechForAll**. If it can't hear your keys yet, the screen tells you so, with a button straight to the right settings page.
 3. Turn MechForAll on in **System Settings → Privacy & Security → Input Monitoring**. Sounds start within ~2 seconds, no restart needed.
 4. Optional, for Tricks and recording shortcuts: turn it on in **Accessibility** too.
 
@@ -98,11 +104,14 @@ It needs the Microsoft Edge **WebView2 Runtime**, which ships with Windows 11 an
 
 ## Using it
 
-- **sounds** tab: pick a keyboard or mouse voice from the *sound shop* and filter by feel. Clicking a card plays a preview.
-- **Mixer** (bottom): keyboard volume, mouse volume (+ on/off), pitch wobble ("robot" ↔ "a bit tipsy"), room ("dry booth" ↔ "big room").
-- **Status ticket** (top): shows where you're typing; tap it to hush or unhush that app.
-- **Big red button**: master on/off.
-- **quiet apps**: pick apps where MechForAll stays silent.
+- **The screen** shows your keyboard and mouse. Every key and click you make, in any app, lights up here. Pick the board size (60 / 75 / TKL / full); extra keys and mouse buttons appear once you press them.
+- **Sounds** tab: flip **Keyboard / Mouse**, then press a voice keycap. Voices sit in families (thocky, clacky, clicky, silly); pressing one plays a preview. **Yours** holds imported packs.
+- **Faders** (bottom): keyboard volume, mouse volume (+ mouse on/off knob), **Variety** (every key the same ↔ wobbly), **Room** (tiny booth ↔ big room).
+- **Status** (top): shows where you're typing; **Hush here** mutes that app.
+- **Sounds on** switch: master on/off. ⌃⌥⌘M (Mac) / Ctrl+Alt+M (Windows) toggles it from anywhere.
+- **Quiet apps**: apps where MechForAll stays silent. **Start at login** sits next to it.
+- **?** replays the short tour Clacky gives on first launch.
+- If the keyboard listener or your speakers have a problem, the screen says so and how to fix it. It never just goes quiet.
 - Closing the window keeps it running in the menu bar (macOS) or tray (Windows). Quit from there.
 
 ## Custom sounds
@@ -237,7 +246,7 @@ dotnet run --project windows/SelfTest                  # core self-test, works o
 dotnet publish windows/App -c Release -r win-x64       # MechForAll.exe + ui/ in the publish folder
 ```
 
-The app can be compiled from macOS or Linux as well (`EnableWindowsTargeting`), but it only runs on Windows. CI builds the zip on `windows-latest` and runs `MechForAll.exe --selftest`.
+The app can be compiled from macOS or Linux as well (`EnableWindowsTargeting`), but it only runs on Windows. CI builds the zip on `windows-latest`, runs `MechForAll.exe --selftest`, then launches the real app, types into it and fails if it crashes or the UI doesn't load. The run keeps a screenshot of the window and the app log (artifact `smoke-test`). Logs live in `%LOCALAPPDATA%\MechForAll\log.txt`.
 
 ## Bridge contract (UI ↔ native)
 
@@ -275,13 +284,13 @@ Opening `ui/index.html` in a normal browser runs a silent visual demo, handy for
 
 ## Landing page
 
-`site/` is a static page in the same sticker-shop style, with a live demo: type on the page and hear the voices through Web Audio (`site/js/synth.js` is a port of the Swift synth). To preview it:
+`site/` is a static page in the same Desk Unit look as the app, with the demo video and a live demo: type on the page and hear the voices through Web Audio (`site/js/synth.js` is a port of the Swift synth). To preview it:
 
 ```sh
 cd site && python3 -m http.server 8000   # open http://localhost:8000
 ```
 
-Deploy by copying the folder to any static host, e.g. `ftprince.in/mechforall`.
+Deploy it as a static site: on Vercel set **Root Directory** to `site`, framework **Other**, no build command (Cloudflare Pages: build output directory `site`). Any static host works.
 
 ## Troubleshooting
 
@@ -291,6 +300,7 @@ Deploy by copying the folder to any static host, e.g. `ftprince.in/mechforall`.
 | macOS: mouse clicks sound, keys don't | Same as above: macOS lets mouse events through without permission but blocks keys. |
 | macOS: tricks don't fire | Turn on **Accessibility** for MechForAll, and check **tricks → on**. |
 | Windows: silent in one app only | That app runs as administrator. Run MechForAll as admin too, or add the app to quiet apps. |
+| Windows / Mac: "No sound is coming out" | No speakers or headphones were found. Plug some in or pick another output in sound settings; MechForAll retries by itself. |
 | Windows: window is blank | Install the WebView2 Runtime, and keep the `ui` folder next to `MechForAll.exe`. |
 | No sound after plugging in headphones | Wait a second: the engine restarts on device changes. If it doesn't, toggle the big red button. |
 | A pack won't import | `.ogg` isn't supported. Convert it to `.wav`. |

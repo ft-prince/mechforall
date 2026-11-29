@@ -1,144 +1,79 @@
-/* "what it does": a plain-words lede, the demo reel in a taped sticker frame, and a packing slip of features + downloads. */
+/* "What it does": a plain-words lede, the demo video set in a screen bezel, a spec list and the downloads. */
 
-.what { padding: 104px 0 30px; }
+.what { padding-top: var(--sec-gap); }
 .what-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   grid-template-areas: "reel lede" "reel pack";
   grid-template-rows: auto 1fr;
-  gap: 28px 56px;
+  gap: 28px clamp(32px, 4.5vw, 64px);
   align-items: start;
 }
-.what-lede { grid-area: lede; font-size: var(--t-lede); line-height: 1.5; max-width: 44ch; }
-.what-lede b { font-weight: 600; background: linear-gradient(transparent 58%, var(--butter) 58%); }
+.what-lede { grid-area: lede; max-width: 44ch; font-size: var(--t-lede); line-height: 1.5; color: #34332e; }
+.what-lede b { font-weight: 600; color: var(--ink); }
 
-/* ---------- the demo reel ---------- */
+/* ---------- the demo video: same well + bezel as the unit's screen ---------- */
 
-.reel { grid-area: reel; position: relative; margin: 0; rotate: -1deg; }
+.reel { grid-area: reel; margin: 0; }
+.reel-well { padding: 3px; border-radius: 24px; background: linear-gradient(#b4b4ae, #f3f2ee); box-shadow: var(--cast); }
 .reel-frame {
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border: var(--line);
-  border-radius: 22px;
-  background:
-    linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 25px 25px,
-    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 25px 25px,
-    var(--mat);
-  box-shadow: 8px 8px 0 var(--ink);
-}
-.reel-tape {
-  position: absolute;
-  top: -13px;
-  left: 50%;
-  z-index: 2;
-  width: 110px;
-  height: 28px;
-  translate: -50% 0;
-  rotate: 3deg;
-  background: rgba(246, 184, 200, 0.88);
-  border: 2px solid var(--ink);
+  border: clamp(6px, 0.9vw, 12px) solid #2a2925;
+  border-radius: 21px;
+  background: radial-gradient(90% 120% at 45% 35%, #f4f1e2 0%, #e6e2cf 65%, #d5d0ba 100%);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45);
 }
 /* sits under the video: shows until the poster paints, and stays if the video file isn't there */
-.reel-ph {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 10px;
-  color: var(--cream);
-  text-align: center;
-}
+.reel-ph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--lcd-ink); text-align: center; }
 .reel-cap {
   display: grid;
   place-items: center;
-  width: clamp(64px, 9vw, 92px);
-  aspect-ratio: 1.15;
-  border: var(--line);
+  width: clamp(60px, 7vw, 80px);
+  aspect-ratio: 1.1;
   border-radius: 14px;
-  background: var(--butter);
-  box-shadow: 0 6px 0 var(--ink);
-  color: var(--ink);
-  font-size: clamp(22px, 3vw, 32px);
-  padding-left: 0.15em;
+  background: linear-gradient(180deg, #dddcd6 0%, #c4c3bd 60%, #a4a39d 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 1px rgba(0, 0, 0, 0.2), 0 6px 10px -3px rgba(30, 26, 20, 0.3);
 }
-.reel-ph b { font: 400 clamp(26px, 3.4vw, 40px) / 1 var(--display); color: var(--butter); text-shadow: 3px 3px 0 var(--ink); }
-.reel-soon { display: none; font: 400 24px/1 var(--hand); color: var(--mint-soft); }
+.reel-cap svg { width: 42%; height: 42%; fill: var(--lcd-ink); }
+.reel-ph b { font: 700 clamp(20px, 2.4vw, 28px) / 1.1 var(--display); letter-spacing: -0.02em; }
+.reel-soon { display: none; font: 500 15px var(--ui); font-style: normal; color: var(--lcd-mute); }
 .reel-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: transparent; }
 .reel.is-missing .reel-video { display: none; }
 .reel.is-missing .reel-soon { display: block; }
-.reel figcaption { margin-top: 18px; color: var(--red-ink); }
+.reel figcaption { margin-top: 14px; padding-left: 4px; font-size: 14px; color: var(--mute); }
 
-/* ---------- packing slip ---------- */
+/* ---------- spec list + downloads ---------- */
 
-.packing {
-  grid-area: pack;
-  padding: 18px 22px 24px;
-  border: var(--line);
-  border-radius: 18px;
-  background: var(--cream);
-  box-shadow: 6px 6px 0 var(--ink);
-  rotate: 0.6deg;
-}
-.packing-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  margin-bottom: 6px;
-  border-bottom: 2px dashed var(--red-ink);
-  color: var(--red-ink);
-}
-.what-list { list-style: none; }
+.packing { grid-area: pack; }
+.what-list { border-top: 2px solid transparent; border-image: linear-gradient(rgba(0, 0, 0, 0.16) 50%, rgba(255, 255, 255, 0.9) 50%) 1; }
 .what-list li {
   display: grid;
-  grid-template-columns: 26px 1fr;
-  column-gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px dashed rgba(30, 27, 24, 0.22);
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr);
+  gap: 2px 18px;
+  padding: 11px 2px;
+  border-bottom: 2px solid transparent;
+  border-image: linear-gradient(rgba(0, 0, 0, 0.12) 50%, rgba(255, 255, 255, 0.85) 50%) 1;
 }
-.what-list li::before {
-  content: "✓";
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  margin-top: 1px;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  background: var(--mint-soft);
-  font: 700 14px/1 var(--ui);
-}
-.what-list b { font-weight: 600; font-size: 17px; line-height: 1.3; }
-.what-list span { font-size: 15px; line-height: 1.4; color: var(--ink-soft); }
+.what-list b { font-weight: 600; font-size: 15.5px; line-height: 1.4; }
+.what-list span { font-size: 15px; line-height: 1.45; color: var(--mute); }
 
-.get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 22px; }
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; }
 .get .fine { flex-basis: 100%; }
-.get .btn-dl { font-size: 17px; padding: 13px 20px 14px; }
-.btn-win { background: var(--mat); }
-.dl-pair { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
-.dl-pair .btn-dl { text-align: center; }
 
 /* ---------- responsive ---------- */
 
 @media (max-width: 960px) {
-  .what { padding-top: 84px; }
-  .what-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lede" "reel" "pack"; grid-template-rows: none; gap: 34px; }
-  .what-lede { max-width: 52ch; }
-  .packing { max-width: 640px; }
+  .what-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lede" "reel" "pack"; grid-template-rows: none; gap: 32px; }
+  .what-lede { max-width: 56ch; }
+  .packing { max-width: 680px; }
 }
 @media (max-width: 599px) {
-  .what { padding-top: 72px; }
-  .reel { rotate: -0.6deg; }
-  .reel-frame { border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); }
-  .reel-tape { width: 84px; height: 22px; top: -10px; }
-  .reel figcaption { margin-top: 14px; }
-  .packing { padding: 14px 16px 20px; rotate: 0deg; }
-  .get .btn-dl { flex: 1 1 100%; text-align: center; }
-  .dl-pair { width: 100%; }
-  .what-list li { padding: 7px 0; }
+  .what-list li { grid-template-columns: minmax(0, 1fr); padding: 10px 2px; }
+  .get .btn { flex: 1 1 100%; }
+  .reel-well { border-radius: 18px; }
+  .reel-frame { border-radius: 15px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .reel { width: min(100%, (100dvh - 90px) * 16 / 9); margin-inline: auto; } /* keep the whole frame on one short screen */

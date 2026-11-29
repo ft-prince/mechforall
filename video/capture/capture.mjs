@@ -77,6 +77,7 @@ async function main() {
   try {
     const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: DPR, reducedMotion: 'no-preference' })
     await context.addInitScript(PAGE_HOOKS)
+    await context.addInitScript(() => localStorage.setItem('mfa.tour.v1', 'done')) // the video shows the app, not the first-run tour
     const page = await context.newPage()
     page.on('pageerror', (err) => console.error('page error:', err.message))
     await page.goto(`http://127.0.0.1:${PORT}/ui/index.html`)

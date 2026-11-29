@@ -3,7 +3,6 @@
 import { AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { AppWindow } from '../components/AppWindow'
 import { Backdrop } from '../components/Backdrop'
-import { Belt } from '../components/Belt'
 import { Caption, type Corner } from '../components/Caption'
 import { ComboKeys } from '../components/ComboKeys'
 import { Cursor } from '../components/Cursor'
@@ -17,21 +16,6 @@ const CAPTION_CORNERS: Record<string, Corner> = {
 }
 const CAPTION_LEAD_S = 0.1
 const CAPTION_TAIL_S = 0.9
-const BELT_STEP_PX = 9
-const BELT_EASE_S = 0.35
-
-const inputs = timeline.events.filter((e) => (e.type === 'key' || e.type === 'mouse') && e.down)
-
-function beltOffset(t: number): number {
-  let px = 0
-  for (const e of inputs) {
-    if (e.t > t) break
-    const p = Math.min(1, (t - e.t) / BELT_EASE_S)
-    px += BELT_STEP_PX * (1 - (1 - p) ** 3)
-  }
-  return px
-}
-
 function captionWindows(fps: number) {
   const cues = edit.cues
   return timeline.story.beats
@@ -54,7 +38,6 @@ export function AppScene() {
   return (
     <AbsoluteFill>
       <Backdrop />
-      <Belt offset={beltOffset(t)} />
       <AppWindow cam={cam} />
       <Cursor t={t} cam={cam} />
       <MemeDeck t={t} />
@@ -72,5 +55,5 @@ export function AppScene() {
 
 function CaptionAt({ lines, frames, corner }: { lines: string[]; frames: number; corner: Corner }) {
   const frame = useCurrentFrame()
-  return <Caption lines={lines} frame={frame} durationFrames={frames} corner={corner} tilt={corner.endsWith('l') ? -3 : 3} />
+  return <Caption lines={lines} frame={frame} durationFrames={frames} corner={corner} tilt={0} />
 }

@@ -59,6 +59,42 @@
         ],
         "createdAt": "2026-11-29T12:54:35.779Z",
         "reason": "Desk Unit contract: recessed control plates set into the aluminium unit are the physical design, not stacked cards"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-11-29T16:32:09.254Z",
+        "reason": "agent triage: #d9d8d3 warm-grey ground is mandated by the app direction contract (.impeccable/surfaces/ui-index-html.md OWN-WORLD) and the owner's brief"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-11-29T16:32:09.265Z",
+        "reason": "agent triage: Playwright computed sizes at 1440px are h1 89px, h2 60px, h3 19px, body 15.5-19.4px; detector misreads clamp() sizes"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-11-29T16:32:09.275Z",
+        "reason": "agent triage: the nesting is the device itself (screen bezel inside the aluminium body, as in ui/index.html); flattened the one decorative extra well in the meme panel"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-11-29T16:32:15.491Z",
+        "reason": "agent triage + coordinator rule: the only remaining #ff4a1c halos are literal lights (hero power switch light, footer power LED), same as ui/style.css .power; all keycap and key glows were removed"
       }
     ]
   }

@@ -23,16 +23,10 @@ export function AppWindow({ cam, footage = 'footage/app.mp4' }: AppWindowProps) 
         borderRadius: RADIUS, overflow: 'hidden',
         boxShadow: '0 30px 60px rgba(30,27,24,0.28), 0 8px 18px rgba(30,27,24,0.18), 0 0 0 1px rgba(30,27,24,0.35)',
         filter: cam.blur > 0 ? `blur(${(cam.blur / s).toFixed(2)}px)` : undefined,
-        background: '#fbf5e9',
+        background: '#d9d8d3',
       }}
     >
       <OffthreadVideo src={staticFile(footage)} muted style={{ width: WINDOW.w, height: WINDOW.h, display: 'block' }} />
-      <span
-        style={{
-          position: 'absolute', top: 0, left: 0, width: 96, height: 28,
-          background: 'linear-gradient(90deg, #4fb286 0 72%, rgba(79,178,134,0))',
-        }}
-      />
       {LIGHTS.map((color, i) => (
         <span
           key={color}

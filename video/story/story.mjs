@@ -26,8 +26,8 @@ export const BEATS = [
   },
   {
     id: 'shop',
-    text: 'Pick a voice in the sound shop. Sixteen of them, all synthesized. Thocky, clacky, clicky… and some properly silly ones.',
-    say: 'Pick a voice in the sound shop. Sixteen of them, all synthesized. [[slnc 120]] Thocky, clacky, clicky... [[slnc 150]] and some properly silly ones.',
+    text: 'Pick a voice. Sixteen of them, all synthesized. Thocky, clacky, clicky… and some properly silly ones.',
+    say: 'Pick a voice. Sixteen of them, all synthesized. [[slnc 120]] Thocky, clacky, clicky... [[slnc 150]] and some properly silly ones.',
     caption: ['16 voices', '0 samples'],
   },
   {

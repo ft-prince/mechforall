@@ -1,5 +1,5 @@
 'use strict'
-// The hero desk: type anywhere on the page → keys press, sound plays, the whole page reacts.
+// The hero unit: type anywhere on the page → keys light on the screen, sound plays, Clacky reacts.
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const $ = (s) => document.querySelector(s)
@@ -34,10 +34,13 @@ const TAP_UI = matchMedia('(hover: none) and (pointer: coarse), (max-width: 599p
 const HAPTIC_MS = 8
 const NEAR_KEY_PX = 8 // a tap in the gutter between caps still lands on the closest one
 
-const SHOWN_VOICES = ['thock', 'clack', 'clicky', 'buckling', 'typewriter', 'bubble', 'raindrop', 'blip']
-const FAMILY_COLOR = { thocky: 'var(--mint-soft)', clacky: 'var(--butter)', clicky: 'var(--sky)', silly: 'var(--pink)' }
-const WORDS = { thocky: ['THOCK', 'tok', 'dunk'], clacky: ['CLACK!', 'tak', 'klak'], clicky: ['CLICK!', 'tik', 'klik'], silly: ['POP!', 'blip', 'boing'] }
-const STAR_FILLS = ['var(--butter)', 'var(--pink)', 'var(--sky)', 'var(--mint-soft)']
+// the app's bank: every keyboard voice, grouped by family (two rows of eight on wide screens)
+const FAMILIES = {
+  thocky: { title: 'Thocky', wave: 'M2 10 C 8 -2, 14 -2, 20 10 S 34 18, 44 10' },
+  clacky: { title: 'Clacky', wave: 'M2 12 L8 2 L12 14 L18 4 L24 12 L30 6 L36 12 L44 10' },
+  clicky: { title: 'Clicky', wave: 'M2 10 L10 10 L12 0 L14 16 L16 10 L28 10 L30 2 L32 14 L34 10 L44 10' },
+  silly: { title: 'Silly', wave: 'M2 10 C 6 0, 10 0, 12 10 C 14 18, 20 18, 22 8 C 24 0, 32 2, 34 10 C 36 16, 42 16, 44 8' },
+}
 const LINES = {
   busy: ['ooh, {voice}!', 'nice rhythm', 'that sounds tasty', 'keep going~'],
   fast: ['WHOA. speedy!', 'my ears!!', 'certified fast hands'],
@@ -49,20 +52,19 @@ const COMBO_GAP_MS = 450
 const COMBO_SHOW_AT = 5
 const WPM_WINDOW_MS = 10_000
 const WPM_FULL = 140
-const SHAKE_PX = 2
-const POP_GAP_MS = 70
-const JIGGLE_GAP_MS = 110
+const TURN_ON_GRACE_MS = 600 // the click that turned the sound on doesn't also flip the switch back off
+const GRILLE = { cols: 40, rows: 17, pitch: 8.6, x0: 4.3, y0: 6.2 }
 
 const desk = {
   voice: 'thock',
   keys: 0,
+  clicks: 0,
   combo: 0,
   lastKeyAt: 0,
   keyTimes: [],
-  lastPopAt: 0,
-  lastJiggleAt: 0,
   lastLineAt: 0,
-  belt: 0,
+  soundOnAt: 0,
+  isMuted: false,
   els: new Map(),
   byDom: new Map(),
 }
@@ -75,11 +77,12 @@ function buildKeyboard() {
   const short = !compact && NARROW.matches
   board.classList.toggle('is-compact', compact)
   desk.els = new Map()
-  board.replaceChildren(...(compact ? COMPACT_LAYOUT : LAYOUT).map((row, r) => {
+  board.replaceChildren(...(compact ? COMPACT_LAYOUT : LAYOUT).map((row) => {
     const rowEl = document.createElement('div')
     rowEl.className = 'row'
-    rowEl.style.setProperty('--row', r)
+    let x = 0 // left edge in key units: drives the left-to-right re-cap ripple (--col)
     for (const [label, mac, w] of row) {
+      x += w
       if (mac === null) { // spacer that indents the home row
         const gap = document.createElement('span')
         gap.className = 'key-gap'
@@ -95,6 +98,7 @@ function buildKeyboard() {
       if ('⇧⌫⏎⇪⇥⌥⌘⌃'.includes(key.textContent) && key.textContent) key.classList.add('glyph')
       key.dataset.mac = mac
       key.style.setProperty('--w', w)
+      key.style.setProperty('--col', Math.round(x - w))
       key.setAttribute('aria-label', `play ${label || 'space'}`)
       rowEl.append(key)
       desk.els.set(mac, [...(desk.els.get(mac) ?? []), key])
@@ -152,27 +156,55 @@ function bootKeys() {
   NARROW.addEventListener('change', rebuild)
 }
 
+// Voice keycaps on recessed plates, one plate per family, like the app's bank.
 function buildVoices() {
-  $('#voices').replaceChildren(...SHOWN_VOICES.map((id) => {
-    const v = VOICES[id]
-    const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.className = 'voice'
-    btn.dataset.id = id
-    btn.style.setProperty('--c', FAMILY_COLOR[v.family])
-    btn.innerHTML = '<b></b><span></span>'
-    btn.querySelector('b').textContent = v.name
-    btn.querySelector('span').textContent = v.family
-    btn.setAttribute('aria-pressed', String(id === desk.voice))
-    btn.addEventListener('click', (e) => { e.stopPropagation(); pickVoice(id) })
-    return btn
-  }))
+  const groups = Object.entries(FAMILIES).map(([family, f]) => {
+    const ids = Object.keys(VOICES).filter((id) => VOICES[id].family === family)
+    const group = document.createElement('div')
+    group.className = 'fam'
+    group.style.setProperty('--span', ids.length)
+    group.style.setProperty('--n', ids.length)
+    group.innerHTML = `<div class="fam-label"><span></span><svg viewBox="0 0 46 16" aria-hidden="true"><path d="${f.wave}"/></svg><i aria-hidden="true"></i><b></b></div><ul class="plate"></ul>`
+    group.querySelector('span').textContent = f.title
+    group.querySelector('b').textContent = ids.length
+    group.querySelector('.plate').replaceChildren(...ids.map((id) => {
+      const li = document.createElement('li')
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'cap'
+      btn.dataset.id = id
+      btn.innerHTML = `<span class="face"><span class="cap-name"></span><svg class="wv" viewBox="0 0 46 16" aria-hidden="true"><path d="${f.wave}"/></svg></span>`
+      btn.querySelector('.cap-name').textContent = VOICES[id].name
+      btn.setAttribute('aria-pressed', String(id === desk.voice))
+      btn.addEventListener('click', (e) => { e.stopPropagation(); pickVoice(id) })
+      li.append(btn)
+      return li
+    }))
+    return group
+  })
+  $('#voices').replaceChildren(...groups)
+}
+
+let rippleFlip = false
+function showVoice(id) {
+  const v = VOICES[id]
+  $('#voice-name').textContent = v.name
+  $('#voice-family').textContent = `${v.family}, now playing`
+  $('#voice-wave').setAttribute('d', FAMILIES[v.family].wave)
+  const board = $('#keyboard')
+  board.dataset.family = v.family
+  board.dataset.voice = id
+  if (calm) return
+  rippleFlip = !rippleFlip
+  board.classList.remove('recap-a', 'recap-b')
+  board.classList.add(rippleFlip ? 'recap-a' : 'recap-b')
 }
 
 function pickVoice(id) {
   desk.voice = id
   unlock()
-  for (const b of document.querySelectorAll('.voice')) b.setAttribute('aria-pressed', String(b.dataset.id === id))
+  for (const b of document.querySelectorAll('.cap')) b.setAttribute('aria-pressed', String(b.dataset.id === id))
+  showVoice(id)
   ;[4, 34, 36].forEach((code, i) => { // "hi⏎": typewriter dings
     setTimeout(() => keyEvent(code, true), i * 140)
     setTimeout(() => keyEvent(code, false), i * 140 + 70)
@@ -185,8 +217,7 @@ function keyEvent(mac, isDown) {
   const els = desk.els.get(mac) ?? []
   els.forEach((el) => el.classList.toggle('down', isDown))
   const el = els[0]
-  const pan = el ? panOf(el) : 0
-  Sound.key(desk.voice, mac, isDown, pan)
+  if (!desk.isMuted) Sound.key(desk.voice, mac, isDown, el ? panOf(el) : 0)
   if (!isDown) return
 
   const now = performance.now()
@@ -197,10 +228,6 @@ function keyEvent(mac, isDown) {
 
   $('#keys').textContent = desk.keys.toLocaleString()
   renderCombo()
-  moveBelts()
-  jiggleStickers(now)
-  if (mac === 49 || mac === 36) shake()
-  if (el) burst(el, mac === 36 && desk.voice === 'typewriter' ? 'DING!' : pick(WORDS[VOICES[desk.voice].family]))
   mascotReact(el)
 }
 
@@ -215,11 +242,11 @@ function renderCombo() {
   renderCombo.t = setTimeout(() => el.classList.remove('on'), COMBO_GAP_MS + 400)
   if (desk.combo < COMBO_SHOW_AT) return
   $('#combo-n').textContent = `x${desk.combo}`
-  el.querySelector('span').textContent = desk.combo >= 50 ? 'legend!' : desk.combo >= 25 ? 'on fire!' : 'combo!'
+  el.querySelector('small').textContent = desk.combo >= 50 ? 'legend' : desk.combo >= 25 ? 'on fire' : 'combo'
   el.classList.add('on')
-  if (!calm) el.animate([{ transform: 'scale(1.3) rotate(-5deg)' }, { transform: 'scale(1) rotate(-2deg)' }], { duration: 200, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'forwards' })
+  if (!calm) el.animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.22,1,.36,1)' })
   const milestone = LINES.milestone[desk.combo]
-  if (milestone) { say(milestone, true); burst($('#combo'), `x${desk.combo}!`, 'var(--tomato)') }
+  if (milestone) say(milestone, true)
 }
 
 function tickWpm() {
@@ -227,66 +254,18 @@ function tickWpm() {
   desk.keyTimes = desk.keyTimes.filter((t) => now - t < WPM_WINDOW_MS)
   const wpm = Math.round((desk.keyTimes.length / 5) * (60_000 / WPM_WINDOW_MS))
   $('#wpm').textContent = wpm
-  $('#needle').style.transform = `rotate(${-80 + Math.min(wpm / WPM_FULL, 1) * 160}deg)`
-}
-
-function moveBelts() {
-  desk.belt -= 8
-  for (const el of document.querySelectorAll('#belt, .hazard-text')) {
-    const loop = el.scrollWidth / (el.id === 'belt' ? 4 : 2) // the belt text is repeated 4×, the hazard text 2×
-    el.style.setProperty('--belt', `${loop ? desk.belt % loop : 0}px`)
-  }
-}
-
-function jiggleStickers(now) {
-  if (calm || now - desk.lastJiggleAt < JIGGLE_GAP_MS) return
-  desk.lastJiggleAt = now
-  for (const s of document.querySelectorAll('.sticker')) {
-    const a = (Math.random() * 2 - 1) * 5
-    s.animate([{ transform: 'none' }, { transform: `rotate(${a}deg) scale(1.06)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3,1.6,.5,1)' })
-  }
-}
-
-function shake() {
-  if (calm) return
-  $('#page').animate([{ translate: '0 0' }, { translate: `${SHAKE_PX}px -${SHAKE_PX / 2}px` }, { translate: `-${SHAKE_PX}px ${SHAKE_PX / 2}px` }, { translate: '0 0' }], { duration: 130 })
-}
-
-function burst(target, word, fill) {
-  const now = performance.now()
-  const layer = $('#pops')
-  if (calm || now - desk.lastPopAt < POP_GAP_MS || layer.childElementCount > 10) return
-  desk.lastPopAt = now
-  const box = layer.getBoundingClientRect(), t = target.getBoundingClientRect()
-  const pts = Array.from({ length: 24 }, (_, i) => {
-    const a = (i / 24) * Math.PI * 2, j = 0.85 + Math.random() * 0.3, o = i % 2 === 0
-    return `${(46 + Math.cos(a) * (o ? 46 : 30) * j).toFixed(1)},${(31 + Math.sin(a) * (o ? 31 : 19) * j).toFixed(1)}`
-  }).join(' ')
-  const pop = document.createElement('span')
-  pop.className = 'pop'
-  pop.style.left = `${t.left - box.left + t.width / 2}px`
-  pop.style.top = `${t.top - box.top + 4}px`
-  pop.innerHTML = `<svg viewBox="0 0 92 62"><polygon points="${pts}" fill="${fill ?? pick(STAR_FILLS)}"/></svg><b></b>`
-  pop.querySelector('b').textContent = word
-  layer.append(pop)
-  const tilt = Math.random() * 30 - 15, drift = Math.random() * 44 - 22
-  pop.animate([
-    { transform: `rotate(${tilt}deg) scale(0.2)`, opacity: 0 },
-    { transform: `translate(${drift * 0.3}px,-18px) rotate(${tilt}deg) scale(1.18)`, opacity: 1, offset: 0.22 },
-    { transform: `translate(${drift * 0.6}px,-28px) rotate(${tilt * 0.6}deg) scale(1)`, opacity: 1, offset: 0.6 },
-    { transform: `translate(${drift}px,-46px) rotate(${tilt}deg) scale(0.85)`, opacity: 0 },
-  ], { duration: 800, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => pop.remove()
+  $('#wpm-bar').style.width = `${Math.min(wpm / WPM_FULL, 1) * 100}%`
 }
 
 // ---------- mouse ----------
 
-function mouseEvent(button, isDown, target) {
+function mouseEvent(button, isDown) {
   const el = $(`.mouse-btn[data-button="${button}"]`)
   el?.classList.toggle('down', isDown)
-  Sound.mouse(button, isDown)
+  if (!desk.isMuted) Sound.mouse(button, isDown)
   if (!isDown) return
-  if (el && !calm) $('#mouse').animate([{ transform: 'none' }, { transform: 'scale(0.96, 0.92) translateY(3px)' }, { transform: 'none' }], { duration: 180 })
-  if (target?.closest?.('#desk')) burst(el ?? target, 'click!', 'var(--lilac)')
+  desk.clicks += 1
+  $('#clicks').textContent = desk.clicks.toLocaleString()
   if (performance.now() - desk.lastLineAt > 4000 && Math.random() < 0.3) say(pick(LINES.click))
 }
 
@@ -326,11 +305,34 @@ function blink() {
   setTimeout(blink, 2600 + Math.random() * 3600)
 }
 
-// ---------- sound gate ----------
+// ---------- power: browsers need a gesture before sound, so the switch is the gate ----------
+
+function renderPower() {
+  const isOn = $('#unit').classList.contains('is-on') && !desk.isMuted
+  $('#power').setAttribute('aria-pressed', String(isOn))
+  $('#power-word').textContent = isOn ? 'Sound on' : 'Sound off'
+  $('#power-hint').textContent = isOn ? 'Flip it to hush the page' : desk.isMuted ? 'Flip it to hear the keys again' : 'Flip it, or just start typing'
+  $('#unit').classList.toggle('is-muted', desk.isMuted)
+  document.querySelector('.lcd-hint .when-on').textContent = desk.isMuted ? 'Sound off' : 'Sound on'
+}
 
 function unlock() {
   if (!Sound.unlock()) return
-  $('#desk').classList.add('on')
+  const unit = $('#unit')
+  if (unit.classList.contains('is-on')) return
+  unit.classList.add('is-on')
+  desk.soundOnAt = performance.now()
+  renderPower()
+}
+
+function bootPower() {
+  $('#power').addEventListener('click', () => {
+    const wasJustTurnedOn = performance.now() - desk.soundOnAt < TURN_ON_GRACE_MS
+    unlock()
+    if (!wasJustTurnedOn) desk.isMuted = !desk.isMuted
+    renderPower()
+    if (!desk.isMuted) say(TAP_UI.matches ? 'sound on! go on, tap.' : 'sound on! go on, type.', true)
+  })
 }
 
 // ---------- input ----------
@@ -345,7 +347,8 @@ function bootInput() {
     unlock()
     const mac = desk.byDom.get(e.code)
     if (mac === undefined || e.repeat) return
-    if (deskVisible && SCROLL_KEYS.has(e.code) && !e.metaKey && !e.ctrlKey) e.preventDefault() // play, don't scroll
+    const isControl = e.target.closest?.('button, a, summary, video') // Space still presses a focused control
+    if (deskVisible && SCROLL_KEYS.has(e.code) && !isControl && !e.metaKey && !e.ctrlKey) e.preventDefault() // play, don't scroll
     keyEvent(mac, true)
   })
   // macOS browsers swallow other keys' keyup while ⌘ is held, and blur drops them all: release what's still down.
@@ -361,57 +364,53 @@ function bootInput() {
     if (e.pointerType !== 'mouse' && !e.target.closest('#mouse')) { unlock(); return }
     unlock()
     const part = e.target.closest('.mouse-btn')
-    mouseEvent(part?.dataset.button ?? BUTTONS[e.button] ?? 'left', true, e.target)
+    mouseEvent(part?.dataset.button ?? BUTTONS[e.button] ?? 'left', true)
   })
   addEventListener('pointerup', (e) => {
     const part = e.target.closest('.mouse-btn')
     if (e.pointerType === 'mouse' || part) mouseEvent(part?.dataset.button ?? BUTTONS[e.button] ?? 'left', false)
   })
-  $('#gate').addEventListener('click', () => { unlock(); say(TAP_UI.matches ? 'sound on! go on, tap.' : 'sound on! go on, type.', true) })
   // iOS Safari only lets audio start inside touchend/click; pointerdown may be too early. Retry there (cheap no-op once running).
-  for (const type of ['touchend', 'click']) addEventListener(type, unlock, { capture: true, passive: true })
+  for (const type of ['touchend', 'click']) addEventListener(type, () => Sound.unlock(), { capture: true, passive: true })
 }
 
-// ---------- entrance choreography ----------
+// ---------- decor + entrance ----------
 
-function entrance() {
-  const title = $('.hero h1')
-  for (const word of title.querySelectorAll('.word')) {
-    const text = word.textContent
-    word.textContent = ''
-    for (const ch of text) {
-      const span = document.createElement('span')
-      span.className = 'char'
-      span.textContent = ch
-      span.setAttribute('aria-hidden', 'true')
-      word.append(span)
+/** Speaker grille: holes punched in a waveform envelope (same drawing as the app). */
+function drawGrille() {
+  const mid = (GRILLE.rows - 1) / 2
+  const holes = []
+  for (let c = 0; c < GRILLE.cols; c++) {
+    const t = c / (GRILLE.cols - 1)
+    const level = Math.abs(Math.sin(c * 0.53) * 0.62 + Math.sin(c * 0.19 + 1.3) * 0.38) * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, t * 1.15)))
+    const half = Math.max(1, Math.round(level * mid))
+    for (let r = mid - half; r <= mid + half; r++) {
+      holes.push(`<use href="#hole" x="${(GRILLE.x0 + c * GRILLE.pitch).toFixed(1)}" y="${(GRILLE.y0 + r * GRILLE.pitch).toFixed(1)}"/>`)
     }
   }
+  $('#grille').innerHTML = holes.join('')
+}
+
+function entrance() {
   if (calm) return
-  const ease = 'cubic-bezier(.3,1.5,.5,1)'
-  title.querySelectorAll('.char, .for').forEach((el, i) => {
-    el.animate([{ transform: 'translateY(-70%) rotate(-14deg) scale(0.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 650, delay: 80 + i * 45, easing: ease, fill: 'backwards' })
-  })
-  title.animate([{ '--mis-x': '16px', '--mis-y': '12px' }, { '--mis-x': '5px', '--mis-y': '4px' }], { duration: 1100, delay: 300, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' })
-  $('.tagline').animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 620, easing: 'ease-out', fill: 'backwards' })
-  $('.hero-side').animate([{ opacity: 0, transform: 'translateX(30px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 520, easing: ease, fill: 'backwards' })
-  $('#desk').animate([{ opacity: 0, transform: 'translateY(60px) rotate(1.5deg)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 420, easing: ease, fill: 'backwards' })
-  document.querySelectorAll('.row').forEach((row, i) => {
-    row.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 760 + i * 60, easing: ease, fill: 'backwards' })
-  })
-  document.querySelectorAll('.voice').forEach((v, i) => {
-    v.animate([{ opacity: 0, transform: 'translateX(24px) rotate(6deg)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 1000 + i * 50, easing: ease, fill: 'backwards' })
-  })
-  document.querySelectorAll('.sticker').forEach((s, i) => {
-    s.animate([{ opacity: 0, transform: 'scale(1.8) rotate(-20deg)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 1250 + i * 120, easing: ease, fill: 'backwards' })
-  })
-  $('.buddy').animate([{ opacity: 0, transform: 'translateY(50px) scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 1450, easing: ease, fill: 'backwards' })
+  const ease = 'cubic-bezier(.2,.8,.3,1)'
+  const rise = (el, delay, dy = 18) => el?.animate([{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }], { duration: 700, delay, easing: ease, fill: 'backwards' })
+  rise($('.hero h1'), 60)
+  rise($('.hero-side'), 180)
+  rise($('#unit'), 280, 36)
+  document.querySelectorAll('.row').forEach((row, i) => rise(row, 620 + i * 50, 10))
+  document.querySelectorAll('.cap').forEach((cap, i) => rise(cap, 700 + i * 18, 6))
+  $('.buddy').animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 1100, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })
 }
 
 if (TAP_UI.matches) $('#bubble').textContent = "psst. I'm Clacky. go on, tap a key."
 buildKeyboard()
 bootKeys()
 buildVoices()
+showVoice(desk.voice)
+$('#keyboard').classList.remove('recap-a', 'recap-b') // no ripple on first paint
+drawGrille()
+bootPower()
 bootInput()
 entrance()
 setInterval(tickWpm, 500)

@@ -11,8 +11,8 @@ const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')
 
 const SHOTS = {
   intro: 'Title card: riso logo drops in, tagline lands, stickers slap on (16 + 4 voices, 0 samples, any brand).',
-  type: 'Sticker wipe into the app window. Camera zooms to the keyboard while someone types; keys pop THOCK/bonk words, Clacky reacts, WPM ticks up.',
-  shop: 'Camera glides to the sound shop and follows the cursor: clicky filter, Typewriter (ding on return), silly filter, Bubble Pop, Toy Xylophone.',
+  type: 'Sticker wipe into the app window. Camera zooms to the keyboard while someone types; keys light up, Clacky reacts, WPM ticks up.',
+  shop: 'Camera glides to the voice keycaps and follows the cursor: Typewriter (ding on return), Bubble Pop, Toy Xylophone.',
   mouse: 'Mouse tab, Gamer Optical, then the camera dives onto the drawn mouse: wheel ticks and clicks.',
   mixer: 'Mixer: drag room 25 → 73 and pitch wobble ±4% → ±13%, then scroll the shop down to "+ your own sounds".',
   tricks: 'Tricks tab: lilac buttons light up, click the wheel (the app zooms onto the mouse), double click → Mission Control → learned!, test ▶.',

@@ -1,32 +1,32 @@
-// Brand tokens, mirrored from site/css/base.css and ui/style.css.
+// Brand tokens, mirrored from ui/style.css (the Desk Unit).
 export const C = {
-  paper: '#f4ecdc',
-  paper2: '#ebe0c8',
-  cream: '#fffaf0',
-  ink: '#1e1b18',
-  inkSoft: '#4a4239',
-  tomato: '#d9573a',
-  redInk: '#b8402a',
-  mustard: '#e3a92b',
-  butter: '#f8e08e',
-  pink: '#f6b8c8',
-  sky: '#9fd3ec',
-  lilac: '#c9b8f2',
-  mint: '#4fb286',
-  mintSoft: '#c6e39a',
-  mat: '#1d4a42',
+  paper: '#d9d8d3', // the desk ground
+  paper2: '#cfcdc7',
+  cream: '#f4f1e2', // the LCD screen
+  ink: '#1b1b1b',
+  inkSoft: '#5d5c56',
+  tomato: '#ff4a1c', // signal orange: only what is live
+  redInk: '#d23a12',
+  mustard: '#d99a12',
+  butter: '#e6e2cf',
+  pink: '#e9e8e3', // the aluminium face
+  sky: '#e9e8e3',
+  lilac: '#e9e8e3',
+  mint: '#46a35e', // status LED
+  mintSoft: '#e9e8e3',
+  mat: '#2a2926',
 } as const
 
 export const F = {
-  display: '"Bagel Fat One", "Fredoka", sans-serif',
-  ui: '"Fredoka", ui-rounded, system-ui, sans-serif',
-  hand: '"Caveat", cursive',
-  tech: '"JetBrains Mono", ui-monospace, monospace',
+  display: '"Bricolage Grotesque", "Geist", sans-serif',
+  ui: '"Geist", system-ui, sans-serif',
+  hand: '"Geist", system-ui, sans-serif',
+  tech: '"Geist Mono", ui-monospace, monospace',
 } as const
 
-export const LINE = `4px solid ${C.ink}`
-export const POP = (n = 6) => `${n}px ${n}px 0 ${C.ink}`
+export const LINE = `1.5px solid rgba(27,27,27,0.28)`
+export const POP = (n = 6) => `0 ${n}px ${n * 3}px -${n}px rgba(40,30,20,0.35), inset 0 1px 0 rgba(255,255,255,0.9)`
 
-/** Paper with the site's dot grid. */
+/** The warm grey desk the unit sits on (dot grid kept faint). */
 export const paperBackground = (dot = 15) =>
-  `radial-gradient(circle, rgba(30,27,24,0.08) 1.4px, transparent 2px) 0 0 / ${dot}px ${dot}px, ${C.paper}`
+  `radial-gradient(circle, rgba(30,27,24,0.05) 1.4px, transparent 2px) 0 0 / ${dot}px ${dot}px, ${C.paper}`

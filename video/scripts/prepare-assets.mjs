@@ -22,7 +22,7 @@ function copyInto(dir, files) {
   for (const [from, name] of files) copyFileSync(from, join(PUBLIC, dir, name))
 }
 
-copyInto('fonts', ['bagel', 'fredoka', 'caveat', 'jetbrains-mono'].map((f) => [join(REPO, 'ui', 'fonts', `${f}.woff2`), `${f}.woff2`]))
+copyInto('fonts', ['bricolage-grotesque-latin', 'geist-latin', 'geist-mono-latin'].map((f) => [join(REPO, 'ui', 'fonts', `${f}.woff2`), `${f}.woff2`]))
 copyInto('img', [[join(REPO, 'site', 'img', 'app-icon.png'), 'app-icon.png'], [join(REPO, 'site', 'img', 'logo-mark.svg'), 'logo-mark.svg']])
 
 mkdirSync(join(PUBLIC, 'media'), { recursive: true })

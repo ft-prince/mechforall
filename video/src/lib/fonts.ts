@@ -1,11 +1,10 @@
-// Loads the four brand fonts from public/fonts before any frame renders.
+// Loads the app fonts from public/fonts before any frame renders.
 import { continueRender, delayRender, staticFile } from 'remotion'
 
 const FONTS: [family: string, file: string, weight: string][] = [
-  ['Bagel Fat One', 'fonts/bagel.woff2', '400'],
-  ['Fredoka', 'fonts/fredoka.woff2', '300 700'],
-  ['Caveat', 'fonts/caveat.woff2', '400 700'],
-  ['JetBrains Mono', 'fonts/jetbrains-mono.woff2', '100 800'],
+  ['Bricolage Grotesque', 'fonts/bricolage-grotesque-latin.woff2', '200 800'],
+  ['Geist', 'fonts/geist-latin.woff2', '100 900'],
+  ['Geist Mono', 'fonts/geist-mono-latin.woff2', '100 900'],
 ]
 
 let started = false
