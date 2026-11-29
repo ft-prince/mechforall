@@ -16,7 +16,7 @@ const EXTRA_BUTTON_SIZE = { w: 9, h: 13, r: 4 }
 let shownKeys = null // last rendered lists; null until the first state, so restoring old devices doesn't cheer
 let shownButtons = null
 
-const drawnCodes = () => new Set(KEY_ROWS.flat().map(([, code]) => code))
+const drawnCodes = () => drawnCodeSet // app.js: codes on the currently drawn board size
 const extraKeysOf = (s) => (s.detectedKeys ?? []).filter((c) => Number.isInteger(c) && !drawnCodes().has(c))
 const extraButtonsOf = (s) => (s.detectedButtons ?? []).filter((n) => Number.isInteger(n) && n >= FIRST_EXTRA_BUTTON)
 const extraKeyLabel = (code) => EXTRA_KEY_LABELS[code] ?? `k${code}`
@@ -44,7 +44,7 @@ function cheer(keys, buttons) {
 }
 
 function renderExtraKeys(keys, previous) {
-  for (const code of previous) keyEls.delete(code) // strip keys are the only elements for these codes
+  for (const code of previous) if (keyEls.get(code)?.[0]?.classList.contains('extra')) keyEls.delete(code) // leave board keys alone
   const strip = $('#extra-keys')
   strip.hidden = keys.length === 0
   $('#extra-row').replaceChildren(...keys.map((code) => {

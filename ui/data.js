@@ -26,6 +26,40 @@ const KEY_ROWS = IS_WINDOWS
   : MAC_ROWS
 const RETURN_KEY = 36
 
+// ---------- board sizes: 60% · 75% (the rows above) · TKL · full ----------
+// Bigger boards add clusters to the right of the 15u main block. [null, null, w] = empty space w units wide.
+const GAP = (w) => [null, null, w]
+const CLUSTER_GAP = GAP(0.25)
+const W = (mac, win) => (IS_WINDOWS ? win : mac)
+// Without the inline arrows the bottom row stretches back to 15u, like a real 60% / TKL board.
+const BLOCK_BOTTOM = IS_WINDOWS
+  ? [['ctrl', 59, 1.25], ['win', 55, 1.25], ['alt', 58, 1.25], ['', 49, 6.25], ['alt', 61, 1.25], ['win', 54, 1.25], ['menu', 110, 1.25], ['ctrl', 62, 1.25]]
+  : [['⌃', 59, 1.5], ['⌥', 58, 1.25], ['⌘', 55, 1.5], ['', 49, 6.5], ['⌘', 54, 1.5], ['⌥', 61, 1.25], ['⌃', 62, 1.5]]
+const MAIN_TOP = KEY_ROWS.slice(0, 5) // F-row + four letter rows, platform legends already applied
+const NAV_CLUSTER = [
+  [[W('F13', 'prt'), 105], [W('F14', 'scr'), 107], [W('F15', 'brk'), 113]],
+  [[W('fn', 'ins'), W(63, 114)], ['home', 115], ['pgup', 116]],
+  [[W('del→', 'del'), 117], ['end', 119], ['pgdn', 121]],
+  [GAP(3)],
+  [GAP(1), ['↑', 126], GAP(1)],
+  [['←', 123], ['↓', 125], ['→', 124]],
+]
+const NUMPAD = IS_WINDOWS
+  ? [[GAP(4)], [['num', 71], ['/', 75], ['*', 67], ['-', 78]], [['7', 89], ['8', 91], ['9', 92], ['+', 69]],
+     [['4', 86], ['5', 87], ['6', 88], GAP(1)], [['1', 83], ['2', 84], ['3', 85], ['ent', 76]], [['0', 82, 2], ['.', 65], GAP(1)]]
+  : [[GAP(4)], [['clr', 71], ['=', 81], ['/', 75], ['*', 67]], [['7', 89], ['8', 91], ['9', 92], ['-', 78]],
+     [['4', 86], ['5', 87], ['6', 88], ['+', 69]], [['1', 83], ['2', 84], ['3', 85], ['ent', 76]], [['0', 82, 2], ['.', 65], GAP(1)]]
+const TKL_ROWS = [...MAIN_TOP, BLOCK_BOTTOM].map((row, i) => [...row, CLUSTER_GAP, ...NAV_CLUSTER[i]])
+const BOARD_LAYOUTS = {
+  60: [...MAIN_TOP.slice(1), BLOCK_BOTTOM],
+  75: KEY_ROWS,
+  tkl: TKL_ROWS,
+  full: TKL_ROWS.map((row, i) => [...row, CLUSTER_GAP, ...NUMPAD[i]]),
+}
+const BOARD_SIZES = [['60', '60'], ['75', '75'], ['tkl', 'tkl'], ['full', 'full']] // [id, label]
+const NUMPAD_CODES = new Set([65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92])
+const NAV_CODES = new Set([114, 115, 116, 117, 119, 121])
+
 // Keys that aren't on the drawn board but real boards have. They appear in "your board also has" once pressed.
 const EXTRA_KEY_LABELS = {
   82: 'num0', 83: 'num1', 84: 'num2', 85: 'num3', 86: 'num4', 87: 'num5', 88: 'num6', 89: 'num7', 91: 'num8', 92: 'num9',
@@ -65,7 +99,8 @@ const WORDS_BY_ID = {
 
 const STAR_COLORS = ['var(--butter)', 'var(--pink)', 'var(--sky)', 'var(--mint-soft)']
 
-const TICKER_TEXT = ['MECH FOR ALL', '<b>ANY</b> KEYBOARD', '<b>ANY</b> MOUSE', '16 VOICES', 'YOUR OWN SOUNDS', 'TRICKS', 'MEME DECK', 'QUIET APPS', 'MADE AT FTPRINCE.IN']
+// In-app ticker: live bits (voice, keys, quiet apps) come from app.js renderTicker; these are the brand items around them.
+const TICKER_BRAND = ['mech for all', 'made at ftprince.in']
 
 // Used only when opened in a plain browser (no native shell): mirrors the native list.
 const DEMO_STATE = {

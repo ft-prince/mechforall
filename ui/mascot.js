@@ -5,7 +5,8 @@ const SLEEP_AFTER_MS = 25_000
 const BUBBLE_MIN_GAP_MS = 2200
 const BUBBLE_HIDE_AFTER_MS = 4000
 const HELLO_MS = 9000
-const FAST_KEYS_PER_2S = 14
+const FAST_KEYS_PER_2S = 17 // 100 wpm ≈ 500 keys/min ≈ 17 keys per 2 s
+const ACTIVITY_WINDOW_MS = 2000
 const BUSY_KEYS_PER_2S = 4
 const PUPIL_REACH = 3.2
 
@@ -18,21 +19,24 @@ const LINES = {
   off: "shh… I'm on mute",
   quiet: 'shh… quiet in {app}',
   blocked: "I can't hear you yet!",
+  heard: 'I can hear you! ✦',
+  noFront: 'tap me while another app is in front to hush it there',
 }
 
 function createMascot(svg, bubble) {
   const body = svg.querySelector('.m-body')
   const eyes = svg.querySelector('.m-eyes')
   const pupils = svg.querySelector('.m-pupils')
-  let recent = []
+  const recent = [] // key/click times inside the activity window, oldest first (pushed + trimmed, never rebuilt)
   let lastEventAt = performance.now()
   let lastLineAt = 0
   let hideTimer = 0
   let quietLine = null
+  let guiding = false // the tour owns the bubble: chatter waits
 
   function say(text, { sticky = false, force = false, ms = BUBBLE_HIDE_AFTER_MS } = {}) {
     const now = performance.now()
-    if (!force && now - lastLineAt < BUBBLE_MIN_GAP_MS) return
+    if (guiding || (!force && now - lastLineAt < BUBBLE_MIN_GAP_MS)) return
     lastLineAt = now
     bubble.textContent = text
     bubble.classList.remove('is-hidden')
@@ -55,8 +59,8 @@ function createMascot(svg, bubble) {
 
   function lookAt(el) {
     if (!el) return
-    const m = svg.getBoundingClientRect()
-    const t = el.getBoundingClientRect()
+    const m = rects.of(svg)
+    const t = rects.of(el)
     const dx = t.left + t.width / 2 - (m.left + m.width / 2)
     const dy = t.top + t.height / 2 - (m.top + m.height * 0.4)
     const len = Math.hypot(dx, dy) || 1
@@ -66,8 +70,18 @@ function createMascot(svg, bubble) {
   function activity() {
     const now = performance.now()
     lastEventAt = now
-    recent = [...recent.filter((t) => now - t < 2000), now]
+    recent.push(now)
+    while (now - recent[0] >= ACTIVITY_WINDOW_MS) recent.shift()
     return recent.length
+  }
+
+  /** A happy little jump (permission granted, new device…). */
+  function hop() {
+    if (prefersCalm) return
+    body.animate(
+      [{ transform: 'none' }, { transform: 'translateY(-16px) scale(1.04, 0.96)', offset: 0.4 }, { transform: 'scale(1.08, 0.9)', offset: 0.75 }, { transform: 'none' }],
+      { duration: 560, easing: 'cubic-bezier(.3,1.5,.5,1)' },
+    )
   }
 
   /** @param {{ target?: Element, name: string, word: string }} info */
@@ -99,7 +113,25 @@ function createMascot(svg, bubble) {
     if (line === quietLine) return
     quietLine = line
     svg.classList.toggle('is-quiet', Boolean(line))
+    if (guiding) return // the face changes; the tour keeps its line
     if (line) { setMood(null); say(line, { sticky: true, force: true }) } else bubble.classList.add('is-hidden')
+  }
+
+  /** Tour line + its controls (next / skip) in the bubble, until release(). */
+  function guide(text, controls) {
+    guiding = true
+    clearTimeout(hideTimer)
+    bubble.replaceChildren(text, controls)
+    bubble.classList.add('is-guiding')
+    bubble.classList.remove('is-hidden')
+    hop()
+  }
+
+  function release() {
+    guiding = false
+    bubble.classList.remove('is-guiding')
+    bubble.classList.add('is-hidden')
+    if (quietLine) say(quietLine, { sticky: true, force: true })
   }
 
   function blinkLoop() {
@@ -119,5 +151,5 @@ function createMascot(svg, bubble) {
   say(LINES.hello, { force: true, ms: HELLO_MS })
   blinkLoop()
   idleLoop()
-  return { onKey, onMouse, setQuiet, say, lines: LINES }
+  return { onKey, onMouse, setQuiet, say, hop, guide, release, lines: LINES }
 }

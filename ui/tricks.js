@@ -34,17 +34,20 @@ const hasTrick = (trigger) => state.tricks.some((t) => t.trigger === trigger)
 const gestureName = (trigger, g) => (trigger?.device === 'key' ? KEY_GESTURE_NAMES : GESTURE_NAMES)[g] ?? g
 
 function keyLabel(code) {
-  const label = KEY_ROWS.flat().find(([, c]) => c === code)?.[0]
+  const label = (BOARD_LAYOUTS.full.flat().find(([, c]) => c === code) ?? KEY_ROWS.flat().find(([, c]) => c === code))?.[0] ?? EXTRA_KEY_LABELS[code]
   if (label === '') return 'Space'
   return label?.length === 1 ? label.toUpperCase() : label ?? `key ${code}`
 }
 
+/** ⌘⇧K on macOS, Ctrl+Shift+K on Windows: modifiers in Ctrl, Alt, Shift, Win/⌘ order, then the key. */
+function comboText(keyCode, modifiers) {
+  const mods = Object.keys(MOD_SYMBOLS).filter((m) => modifiers?.includes(m)).map((m) => MOD_SYMBOLS[m])
+  return [...mods, keyLabel(keyCode)].join(COMBO_JOIN)
+}
+
 function actionLabel(action) {
   if (!action) return 'nothing yet'
-  if (action.kind === 'shortcut') {
-    const mods = Object.keys(MOD_SYMBOLS).filter((m) => action.modifiers?.includes(m)).map((m) => MOD_SYMBOLS[m])
-    return [...mods, keyLabel(action.keyCode)].join(COMBO_JOIN)
-  }
+  if (action.kind === 'shortcut') return comboText(action.keyCode, action.modifiers)
   if (action.kind === 'openApp') return `open ${action.name ?? 'app'}`
   return state.trickActions.find((a) => a.kind === action.kind)?.name ?? action.kind
 }
@@ -185,11 +188,19 @@ function zoomTo(id) {
   const dy = desk.top + desk.height * 0.46 - restTop - cy * scale
   rig.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`
   $('.desk').classList.add('is-zoomed')
+  rects.invalidate()
 }
 
 function zoomOut() {
   $('.rig').style.transform = ''
   $('.desk').classList.remove('is-zoomed')
+  rects.invalidate()
+}
+
+/** Folder tabs slide like pages where view transitions exist (WebView2, recent WebKit); instant elsewhere. */
+function withPageTurn(update) {
+  if (prefersCalm || !document.startViewTransition) { update(); return }
+  document.startViewTransition(update)
 }
 
 function selectTrigger(id) {
@@ -236,11 +247,14 @@ function celebrate(trigger, word) {
 function bootTricks() {
   for (const tab of document.querySelectorAll('.folder-tabs [role="tab"]')) {
     tab.addEventListener('click', () => {
+      const mode = tab.dataset.mode
+      if (mode === ui.mode) return
       stopRecording()
-      ui = { ...ui, mode: tab.dataset.mode }
-      renderTricks()
-      if (ui.mode === 'tricks' && ui.trigger) zoomTo(ui.trigger); else zoomOut()
-      if (ui.mode === 'tricks' && !ui.trigger) mascot.say('click a lilac button ✦', { force: true })
+      ui = { ...ui, mode } // set now: the page-turn callback runs a frame later
+      withPageTurn(renderTricks)
+      if (mode === 'tricks' && ui.trigger) zoomTo(ui.trigger); else zoomOut()
+      if (mode === 'tricks' && !ui.trigger) mascot.say('click a lilac button ✦', { force: true })
+      tour.notify(mode)
     })
   }
   $('#mouse').addEventListener('click', (e) => {
@@ -252,6 +266,9 @@ function bootTricks() {
     send('setTricksEnabled', { value: state.tricksEnabled })
   })
   $('#grant-ax').addEventListener('click', () => send('openAccessibility'))
+  $('.rig').addEventListener('transitionend', (e) => { // camera landed (keycap transitions bubble here too: ignore them)
+    if (e.target === e.currentTarget && e.propertyName === 'transform') rects.invalidate()
+  })
   $('#zoom-out').addEventListener('click', () => { stopRecording(); ui = { ...ui, trigger: null, gesture: null }; zoomOut(); renderTricks() })
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !$('.desk').classList.contains('is-zoomed')) return

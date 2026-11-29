@@ -32,44 +32,111 @@ let state = {
 }
 let ui = { tab: 'keyboard', filter: 'all', mode: 'sounds', trigger: null, gesture: null, recording: false }
 const keyEls = new Map()
-let keyTimes = []
+const keyTimes = [] // key-down times in the WPM window, oldest first: pushed per key, trimmed in tickWpm (never rebuilt)
 let previewTimers = []
 let wheelOffset = 0
 let mascot
 let beltOffset = 0
+let beltLoopPx = 1 // half the ticker's width (it holds two copies); measured when its text changes, never per key
 const BELT_STEP_PX = 7
+const QUIET_VOLUME = 0.05 // below this a pop just whispers "shh"
 
 /** Real input happened: blink the status dot and nudge the ticker belt. */
 function heartbeat() {
   if (prefersCalm) return
   $('.ticket-dot').animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 220 })
-  const track = $('#ticker')
-  beltOffset = (beltOffset - BELT_STEP_PX) % (track.scrollWidth / 2)
-  track.style.setProperty('--belt', `${beltOffset}px`)
+  beltOffset = (beltOffset - BELT_STEP_PX) % beltLoopPx
+  $('#ticker').style.setProperty('--belt', `${beltOffset}px`)
+}
+
+/** Pops follow the volume: louder = bigger burst, near-silent = a tiny "shh". */
+function popFor(device, word) {
+  const volume = device === 'mouse' ? state.mouseVolume : state.keyboardVolume
+  return volume < QUIET_VOLUME ? { word: 'shh', scale: 0.55 } : { word, scale: 0.6 + 0.5 * volume }
 }
 
 // ---------- desk: keyboard + mouse drawing ----------
 
-function buildKeyboard() {
-  const board = $('#keyboard')
-  KEY_ROWS.forEach((row) => {
-    const rowEl = document.createElement('div')
-    rowEl.className = 'row'
-    for (const [label, code, w = 1] of row) {
-      const key = document.createElement('button')
-      key.type = 'button'
-      key.tabIndex = -1
-      key.className = 'key'
-      key.textContent = label
-      key.dataset.code = code
-      key.style.setProperty('--w', w)
-      key.setAttribute('aria-label', `play ${label || 'space'}`)
-      rowEl.append(key)
-      keyEls.set(code, [...(keyEls.get(code) ?? []), key])
-    }
-    board.append(rowEl)
-  })
+// ---------- board size: 60 · 75 · TKL · full ----------
 
+const BOARD_KEY = 'mfa.board' // a size the user picked by hand; absent = follow the detected keys
+let drawnSize = null
+let drawnCodeSet = new Set() // codes on the drawn board (devices.js: everything else goes to the extra strip)
+
+const storage = {
+  get(key) { try { return localStorage.getItem(key) } catch { return null } }, // storage can be off (private mode, file://)
+  set(key, value) { try { localStorage.setItem(key, value) } catch { /* not persisted: still works this session */ } },
+}
+
+/** Numpad seen → full; nav cluster seen → TKL; otherwise the compact 75% the app always drew. */
+function autoBoardSize(detected) {
+  if (detected.some((c) => NUMPAD_CODES.has(c))) return 'full'
+  if (detected.some((c) => NAV_CODES.has(c))) return 'tkl'
+  return '75'
+}
+
+function boardSize() {
+  const picked = storage.get(BOARD_KEY)
+  return BOARD_LAYOUTS[picked] ? picked : autoBoardSize(state.detectedKeys ?? [])
+}
+
+function renderBoard() {
+  const size = boardSize()
+  if (size !== drawnSize) drawKeyboard(size)
+  for (const btn of document.querySelectorAll('#board-size button')) btn.setAttribute('aria-pressed', String(btn.dataset.size === size))
+}
+
+/** Redraws the keycaps for `size`. Codes stay macOS codes, so echo, previews and tricks keep working on every size. */
+function drawKeyboard(size) {
+  const board = $('#keyboard')
+  for (const code of drawnCodeSet) keyEls.delete(code)
+  for (const [, code] of BOARD_LAYOUTS[size].flat()) keyEls.delete(code) // a key moving from the extra strip onto the board
+  drawnCodeSet = new Set()
+  if (drawnSize !== null && ui.mode === 'tricks') zoomOut()
+  board.replaceChildren(...BOARD_LAYOUTS[size].map(rowEl))
+  board.dataset.size = size
+  drawnSize = size
+  shownKeys = null // devices.js: re-sort the extra strip quietly (no "new key!" cheer for a board change)
+  renderDevices()
+  rects.invalidate()
+}
+
+function rowEl(row) {
+  const el = document.createElement('div')
+  el.className = 'row'
+  let x = 0 // left edge in key units: drives the left-to-right waves (--col)
+  for (const [label, code, w = 1] of row) {
+    el.append(code === null ? gapEl(w) : keyEl(label, code, w, x))
+    x += w
+  }
+  return el
+}
+
+function gapEl(w) {
+  const gap = document.createElement('span')
+  gap.className = 'key-gap'
+  gap.style.setProperty('--w', w)
+  return gap
+}
+
+function keyEl(label, code, w, x) {
+  const key = document.createElement('button')
+  key.type = 'button'
+  key.tabIndex = -1
+  key.className = `key${w > 1 ? ' mod' : ''}${label.length > 2 && w < 1.25 ? ' tight' : ''}`
+  key.textContent = label
+  key.dataset.code = code
+  key.style.setProperty('--w', w)
+  key.style.setProperty('--col', Math.round(x + w / 2))
+  key.setAttribute('aria-label', `play ${label || 'space'}`)
+  keyEls.set(code, [...(keyEls.get(code) ?? []), key])
+  drawnCodeSet.add(code)
+  return key
+}
+
+/** Pointer + board-size listeners, bound once; the keycaps themselves are redrawn by drawKeyboard. */
+function bootKeyboard() {
+  const board = $('#keyboard')
   let held = null
   board.addEventListener('pointerdown', (e) => {
     const key = e.target.closest('.key')
@@ -86,6 +153,20 @@ function buildKeyboard() {
     pressKey(held, false)
     held = null
   })
+  $('#board-size').replaceChildren(...BOARD_SIZES.map(([size, label]) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.dataset.size = size
+    btn.textContent = label
+    btn.setAttribute('aria-label', `${label === 'full' ? 'full size' : label === 'tkl' ? 'tenkeyless' : `${label} percent`} board`)
+    btn.addEventListener('click', () => {
+      storage.set(BOARD_KEY, size)
+      renderBoard()
+      renderTricks() // re-mark trick keys on the new caps
+      wave('recap')
+    })
+    return btn
+  }))
 }
 
 const keyboardProfile = () => state.keyboardProfiles.find((p) => p.id === state.keyboardProfile) ?? state.keyboardProfiles[0]
@@ -105,10 +186,13 @@ function animateKey(code, isDown) {
   heartbeat()
   combo.hit()
   if (code === 49 || code === RETURN_KEY) shake($('.desk'))
-  const now = performance.now()
-  keyTimes = [...keyTimes.filter((t) => now - t < WPM_WINDOW_MS), now]
+  keyTimes.push(performance.now())
+  tour.notify('key')
   const word = wordFor(code)
-  if (isAudible('keyboard') && els[0]) pops.burst($('#pops'), els[0], word, { color: pick(STAR_COLORS) })
+  if (isAudible('keyboard') && els[0]) {
+    const pop = popFor('keyboard', word)
+    pops.burst($('#pops'), els[0], pop.word, { color: pick(STAR_COLORS), scale: pop.scale, plain: pop.word === 'shh' })
+  }
   mascot.onKey({ target: els[0], name: keyboardProfile()?.name ?? '', word })
 }
 
@@ -124,11 +208,11 @@ function animateMouse(button, isDown) {
   el?.classList.toggle('down', isDown)
   if (!isDown || !el) return
   heartbeat()
-  const mouse = $('#mouse')
-  mouse.classList.remove('click')
-  void mouse.getBoundingClientRect() // restart the squish animation
-  mouse.classList.add('click')
-  if (isAudible('mouse')) pops.burst($('#pops'), el, pick(FAMILIES.mouse.words), { color: 'var(--lilac)' })
+  if (!prefersCalm) $('#mouse').animate([{ transform: 'none' }, { transform: 'scale(0.95, 0.92) translateY(3px)', offset: 0.4 }, { transform: 'none' }], { duration: 180, easing: 'ease-out' })
+  if (isAudible('mouse')) {
+    const pop = popFor('mouse', pick(FAMILIES.mouse.words))
+    pops.burst($('#pops'), el, pop.word, { color: 'var(--lilac)', scale: pop.scale })
+  }
   mascot.onMouse(el, 'click')
 }
 
@@ -136,7 +220,7 @@ function animateScroll(direction) {
   wheelOffset = (wheelOffset + direction * SCROLL_STEP_PX) % 16
   $('#wheel').style.transform = `translateY(${wheelOffset}px)`
   const wheel = $('.mouse-wheel')
-  if (isAudible('mouse')) pops.burst($('#pops'), wheel, 'tik', { plain: true })
+  if (isAudible('mouse')) pops.burst($('#pops'), wheel, popFor('mouse', 'tik').word, { plain: true, scale: popFor('mouse', 'tik').scale })
   mascot.onMouse(wheel, 'scroll')
 }
 
@@ -250,7 +334,10 @@ function pickProfile(id) {
     state = { ...state, keyboardProfile: id }
     send('setKeyboardProfile', { value: id })
     renderShop()
+    renderDeskVoice()
+    renderTicker()
     previewKeys()
+    tour.notify('voice')
   }
 }
 
@@ -285,11 +372,11 @@ function renderHeader() {
 
   const front = state.frontApp
   const [main, sub, cls] =
-    !state.permission ? ['needs your ok', 'click the sticker below', 'is-blocked']
-    : !state.enabled ? ['muted', 'press the big button', 'is-off']
-    : front?.muted ? ['hushed', `quiet in ${front.name} · tap to unhush`, 'is-hushed']
-    : front ? ['listening', `in ${front.name} · tap to hush`, '']
-    : ['listening', 'everywhere', '']
+    !state.permission ? (IS_WINDOWS ? ['not hearing keys', 'restart the listener below', 'is-blocked'] : ['needs your ok', 'click the sticker below', 'is-blocked'])
+    : !state.enabled ? ['off', 'press the big button', 'is-off']
+    : front?.muted ? ['on · hushed', `quiet in ${front.name} · tap to unhush`, 'is-hushed']
+    : front ? ['on', `clacking in ${front.name} · tap to hush`, '']
+    : ['on', 'clacking everywhere', '']
   $('#status').textContent = main
   $('#here-label').textContent = sub
   $('#here').className = `ticket ${cls}`
@@ -300,6 +387,47 @@ function renderHeader() {
     : front?.muted ? mascot.lines.quiet.replace('{app}', front.name)
     : null,
   )
+  renderDeskPower()
+  renderMuteHint()
+}
+
+// ---------- the desk wears your voice ----------
+
+let waveFlip = false
+/** Left-to-right wave over the keycaps ('recap' = pop up, 'sink' = power down). Alternating names restart it without a reflow. */
+function wave(kind) {
+  if (prefersCalm) return
+  const board = $('#keyboard')
+  waveFlip = !waveFlip
+  board.classList.remove('recap-a', 'recap-b', 'sink-a', 'sink-b')
+  board.classList.add(`${kind}-${waveFlip ? 'a' : 'b'}`)
+}
+
+let shownVoice = null
+function renderDeskVoice() {
+  const profile = keyboardProfile()
+  const voice = profile?.id ?? ''
+  if (voice === shownVoice) return
+  const board = $('#keyboard')
+  board.dataset.voice = voice
+  board.dataset.family = profile?.family ?? ''
+  if (shownVoice !== null) wave('recap')
+  shownVoice = voice
+}
+
+let shownPower = null
+function renderDeskPower() {
+  if (state.enabled === shownPower) return
+  $('#keyboard').classList.toggle('is-off', !state.enabled)
+  if (shownPower !== null) wave(state.enabled ? 'recap' : 'sink')
+  shownPower = state.enabled
+}
+
+function renderMuteHint() {
+  const hint = $('#mute-hint')
+  const hotkey = state.muteHotkey
+  hint.hidden = !Number.isInteger(hotkey?.keyCode)
+  if (!hint.hidden) hint.textContent = comboText(hotkey.keyCode, hotkey.modifiers)
 }
 
 function togglePower() {
@@ -311,7 +439,8 @@ function togglePower() {
 
 function toggleHere() {
   const front = state.frontApp
-  if (!front || !state.permission) return
+  if (!state.permission) { mascot.say(mascot.lines.blocked, { force: true }); return }
+  if (!front) { mascot.say(mascot.lines.noFront, { force: true }); return }
   send('setAppMuted', { bundleId: front.bundleId, muted: !front.muted })
   state = { ...state, frontApp: { ...front, muted: !front.muted } }
   renderHeader()
@@ -344,6 +473,21 @@ function buildMixer() {
     send('setMouseEnabled', { value: state.mouseEnabled })
     renderMixer()
   })
+  $('#login-on').addEventListener('change', (e) => {
+    state = { ...state, launchAtLogin: e.target.checked }
+    send('setLaunchAtLogin', { value: state.launchAtLogin })
+  })
+  bootFineTune()
+}
+
+/** "fine-tune ▾": variety + space live in a little drawer so the mixer shows just the two volumes. */
+function bootFineTune() {
+  const toggle = $('#fine-toggle')
+  const panel = $('#fine-panel')
+  const setOpen = (open) => { panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open)) }
+  toggle.addEventListener('click', () => setOpen(panel.hidden))
+  document.addEventListener('pointerdown', (e) => { if (!panel.hidden && !e.target.closest('#fine')) setOpen(false) })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { setOpen(false); toggle.focus() } })
 }
 
 function renderMixer() {
@@ -356,6 +500,9 @@ function renderMixer() {
   $('#mouse-on').checked = state.mouseEnabled
   $('#mv').disabled = !state.mouseEnabled
   $('#quiet-n').textContent = state.mutedApps.length
+  const hasLogin = typeof state.launchAtLogin === 'boolean' // native only; the browser demo has no login item
+  $('#login-wrap').hidden = !hasLogin
+  if (hasLogin) $('#login-on').checked = state.launchAtLogin
 }
 
 // ---------- quiet apps dialog ----------
@@ -405,7 +552,8 @@ function renderCounts(next) {
 
 function tickWpm() {
   const now = performance.now()
-  keyTimes = keyTimes.filter((t) => now - t < WPM_WINDOW_MS)
+  while (keyTimes.length && now - keyTimes[0] >= WPM_WINDOW_MS) keyTimes.shift()
+  renderTickerKeys()
   const wpm = Math.round((keyTimes.length / 5) * (60_000 / WPM_WINDOW_MS))
   $('#wpm').textContent = wpm
   $('#wpm-bar').style.width = `${Math.min(wpm / WPM_FULL_BAR, 1) * 100}%`
@@ -414,13 +562,77 @@ function tickWpm() {
 // ---------- render all ----------
 
 function render() {
-  renderDevices() // first: registers the extra keys tricks/animations look up
+  renderBoard() // first: the drawn board decides which keys go to the extra strip
+  renderDevices() // then: registers the extra keys tricks/animations look up
+  rects.invalidate() // a state push may move things (extra keys strip, sticker): re-measure on the next pop
+  renderDeskVoice()
   renderHeader()
   renderShop()
   renderTricks()
   renderMixer()
   renderCounts({})
+  renderTicker()
+  renderPermission()
+}
+
+let heard = null
+/** Sticker while we can't hear keys; a little party the moment we can. */
+function renderPermission() {
   $('#permission').hidden = state.permission
+  if (heard === false && state.permission) celebrateHearing()
+  if (heard !== true && state.permission) tour.maybeStart() // first run: after we can hear keys
+  heard = state.permission
+}
+
+function celebrateHearing() {
+  mascot.hop()
+  mascot.say(mascot.lines.heard, { force: true })
+  const keys = [...(keyEls.get(4) ?? []), ...(keyEls.get(34) ?? [])] // h, i
+  keys.forEach((el, i) => setTimeout(() => pops.burst($('#pops'), el, i ? 'hi!' : 'oh', { color: pick(STAR_COLORS) }), 160 + i * 220))
+}
+
+// ---------- in-app ticker: live info + a couple of brand items ----------
+
+let tickerSignature = ''
+let tickerKeyEls = []
+function tickerItems() {
+  const quiet = state.mutedApps.length
+  return [
+    ['now playing ', (keyboardProfile()?.name ?? '').toUpperCase()],
+    ['keys so far ', state.keyCount.toLocaleString(), '', 'keys'],
+    ...TICKER_BRAND.slice(0, 1).map((t) => [t]),
+    ['mouse: ', (mouseProfile()?.name ?? '').toUpperCase()],
+    quiet ? ['', String(quiet), quiet === 1 ? ' quiet app' : ' quiet apps'] : ['no quiet apps'],
+    ...TICKER_BRAND.slice(1).map((t) => [t]),
+  ]
+}
+
+/** Built with text nodes: voice names come from native. Rebuilt only when its words change, not per key. */
+function renderTicker() {
+  const items = tickerItems()
+  const signature = items.map((i) => (i[3] ? i[0] + i[2] : i.join())).join('|')
+  if (signature === tickerSignature) { renderTickerKeys(); return }
+  tickerSignature = signature
+  const span = ([before, bold, after = '', live]) => {
+    const el = document.createElement('span')
+    el.append(`✦ ${before.toUpperCase()}`)
+    if (bold !== undefined) {
+      const b = document.createElement('b')
+      b.textContent = bold
+      if (live) b.dataset.live = live
+      el.append(b, after.toUpperCase())
+    }
+    return el
+  }
+  const track = $('#ticker')
+  track.replaceChildren(...items.map(span), ...items.map(span)) // doubled so the loop is seamless
+  tickerKeyEls = [...track.querySelectorAll('[data-live="keys"]')]
+  beltLoopPx = Math.max(track.scrollWidth / 2, 1)
+}
+
+function renderTickerKeys() {
+  const text = state.keyCount.toLocaleString()
+  for (const el of tickerKeyEls) if (el.textContent !== text) el.textContent = text
 }
 
 // ---------- native -> JS ----------
@@ -444,14 +656,16 @@ window.mech = {
 
 function bootDecor() {
   document.documentElement.classList.toggle('win', IS_WINDOWS)
-  const items = TICKER_TEXT.map((t) => `<span>✦ ${t}</span>`).join('')
-  $('#ticker').innerHTML = items + items // doubled so the loop is seamless
+  renderTicker()
+  document.fonts?.ready.then(() => { tickerSignature = ''; renderTicker() }) // display font changes the belt length
 }
 
 function bootInput() {
   $('#power').addEventListener('click', togglePower)
   $('#here').addEventListener('click', toggleHere)
   $('#grant').addEventListener('click', () => send('openPermissions'))
+  $('#tips').addEventListener('click', () => tour.start())
+  $('#restart-input').addEventListener('click', () => { send('restartInput'); mascot.say('trying again…', { force: true }) })
   $('#open-quiet').addEventListener('click', () => { $('#quiet').showModal(); send('listApps') })
   for (const tab of document.querySelectorAll('.seg [role="tab"]')) {
     tab.addEventListener('click', () => { ui = { ...ui, tab: tab.dataset.tab }; renderShop() })
@@ -475,7 +689,7 @@ function bootInput() {
 
 /** Plain-browser demo: DOM events stand in for the native taps. */
 function bootBrowserDemo() {
-  const byLabel = new Map(KEY_ROWS.flat().map(([label, code]) => [label, code]))
+  const byLabel = new Map(KEY_ROWS.flat().map(([label, code]) => [label, code])) // letters/symbols: same on every size
   const named = { ' ': 49, Enter: 36, Backspace: 51, Tab: 48, Shift: 56, Escape: 53, CapsLock: 57, Meta: 55, Alt: 58, Control: 59, ArrowLeft: 123, ArrowUp: 126, ArrowDown: 125, ArrowRight: 124 }
   const codeOf = (e) => DOM_EXTRA_CODES[e.code] ?? named[e.key] ?? byLabel.get(e.key.toLowerCase())
   document.addEventListener('keydown', (e) => {
@@ -499,7 +713,7 @@ function bootBrowserDemo() {
 }
 
 mascot = createMascot($('#mascot'), $('#bubble'))
-buildKeyboard()
+bootKeyboard()
 buildMixer()
 bootDecor()
 bootInput()

@@ -30,8 +30,16 @@ function renderDeck() {
   const list = $('#moments')
   const rows = state.moments.map((m) => (draft?.id === m.id ? editorEl() : momentEl(m)))
   if (draft && !draft.id) rows.unshift(editorEl())
+  if (!rows.length) rows.push(emptyMomentsEl())
   list.replaceChildren(...rows)
   $('#add-moment').hidden = Boolean(draft)
+}
+
+function emptyMomentsEl() {
+  const li = document.createElement('li')
+  li.className = 'moments-empty hand'
+  li.textContent = 'no moments yet · add one ↓'
+  return li
 }
 
 function momentEl(m) {
@@ -194,6 +202,7 @@ function bootDeck() {
     momentFired(id) {
       const m = state.moments.find((x) => x.id === id)
       if (m) flyMiniCard(m)
+      tour.notify('deck')
     },
   })
 }

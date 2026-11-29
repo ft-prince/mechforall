@@ -94,6 +94,15 @@
 .pill:hover { transform: translateY(-2px); background: var(--butter); }
 .pill[aria-pressed="true"] { background: var(--tomato); color: var(--cream); }
 .pill.is-none { border-style: dashed; }
+.pill.is-none[aria-pressed="true"] { background: var(--paper); color: var(--ink-soft); } /* "nothing" is a state, not a choice */
+
+/* mode tabs: the shop slides like a folder page (view transitions where supported, instant elsewhere) */
+.shop-wrap { view-transition-name: shop; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(shop) { animation: page-out 0.2s ease-in both; }
+::view-transition-new(shop) { animation: page-in 0.32s var(--spring) both; }
+@keyframes page-out { to { opacity: 0; transform: translateX(-18px) rotate(-1deg); } }
+@keyframes page-in { from { opacity: 0; transform: translateX(22px) rotate(1.2deg); } }
 .recording {
   padding: 10px 12px;
   border: 2px dashed var(--tomato);

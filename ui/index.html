@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="parts.css">
   <link rel="stylesheet" href="tricks.css">
   <link rel="stylesheet" href="deck.css">
+  <link rel="stylesheet" href="tour.css">
 </head>
 <body>
   <!-- ticker band doubles as the window's drag strip; traffic lights sit on it -->
@@ -21,13 +22,14 @@
 
       <button class="ticket" id="here" type="button">
         <span class="ticket-dot" aria-hidden="true"></span>
-        <span class="ticket-main" id="status">listening</span>
-        <span class="ticket-sub" id="here-label">everywhere</span>
+        <span class="ticket-main" id="status">on</span>
+        <span class="ticket-sub" id="here-label">clacking everywhere</span>
       </button>
 
+      <button class="tips" id="tips" type="button" aria-label="tips" title="show me around">?</button>
       <div class="power-wrap">
-        <span class="fig">master</span>
         <button class="power" id="power" type="button" aria-pressed="true" aria-label="All sounds on"><span id="power-word">ON</span></button>
+        <kbd class="mute-hint" id="mute-hint" title="mute / unmute from anywhere" hidden></kbd>
       </div>
     </header>
 
@@ -35,6 +37,7 @@
       <div class="desk" aria-label="Your keyboard and mouse">
         <span class="tab-label">fig. 1 — the desk</span>
         <span class="device-chip" id="device-chip" aria-live="polite"></span>
+        <div class="board-size" id="board-size" role="group" aria-label="Board size"></div>
 
         <div class="buddy" id="buddy">
           <p class="bubble" id="bubble">hi! I'm Clacky. type anything, anywhere.</p>
@@ -91,13 +94,20 @@
         <div class="permission" id="permission" hidden>
           <span class="tape" aria-hidden="true"></span>
           <h2>I can't hear you!</h2>
-          <p>macOS wants your OK first. I only notice <u>which</u> key or button went down, never what you type.</p>
-          <ol class="hand">
-            <li>open <b>Input Monitoring</b></li>
-            <li>switch on <b>MechForAll</b></li>
-            <li>come back, I'll notice by myself</li>
-          </ol>
-          <button class="chunky" id="grant" type="button">open settings →</button>
+          <div class="perm-mac">
+            <p>macOS wants your OK first. I only notice <u>which</u> key or button went down, never what you type.</p>
+            <ol class="hand">
+              <li>open <b>Input Monitoring</b></li>
+              <li>switch on <b>MechForAll</b></li>
+              <li>come back, I'll notice by myself</li>
+            </ol>
+            <button class="chunky" id="grant" type="button">open settings →</button>
+          </div>
+          <div class="perm-win">
+            <p>I couldn't start the keyboard listener. Nothing to allow on Windows, it just needs another go.</p>
+            <p class="hand perm-note">if it keeps failing, close MechForAll from the tray and open it again.</p>
+            <button class="chunky" id="restart-input" type="button">restart listener ↻</button>
+          </div>
         </div>
       </div>
 
@@ -138,7 +148,7 @@
       </div>
       <div class="chips" id="trigger-chips" role="group" aria-label="Pick a button"></div>
       <div class="trick-body" id="trick-body">
-        <p class="trick-empty hand" id="trick-empty">← pick a lilac button on the desk (or a chip above), then teach it a trick.</p>
+        <p class="trick-empty hand" id="trick-empty">← tap a lilac button to teach it</p>
         <ul class="slots" id="slots"></ul>
         <div class="picker" id="picker"></div>
       </div>
@@ -162,21 +172,27 @@
       </label>
       <div class="knob">
         <span class="fig">
-          <label for="mv">mouse volume <output id="mv-out">70</output></label>
+          <label for="mv">mouse volume <output id="mv-out">60</output></label>
           <label class="switch"><input type="checkbox" id="mouse-on" role="switch" checked aria-label="Mouse sounds"><i aria-hidden="true"></i></label>
         </span>
-        <input type="range" id="mv" min="0" max="1" step="0.01" value="0.7" style="--fill: var(--sky-deep)">
+        <input type="range" id="mv" min="0" max="1" step="0.01" value="0.6" style="--fill: var(--sky-deep)">
       </div>
-      <label class="knob">
-        <span class="fig">pitch wobble <output id="pw-out">±4%</output></span>
-        <input type="range" id="pw" min="0" max="0.2" step="0.005" value="0.04" style="--fill: var(--mint)">
-        <span class="ends hand" aria-hidden="true"><i>robot</i><i>a bit tipsy</i></span>
-      </label>
-      <label class="knob">
-        <span class="fig">room <output id="rm-out">25</output></span>
-        <input type="range" id="rm" min="0" max="1" step="0.01" value="0.25" style="--fill: var(--lilac)">
-        <span class="ends hand" aria-hidden="true"><i>dry booth</i><i>big room</i></span>
-      </label>
+      <div class="fine" id="fine">
+        <button class="fine-toggle" id="fine-toggle" type="button" aria-expanded="false" aria-controls="fine-panel">fine-tune <span aria-hidden="true">▾</span></button>
+        <div class="fine-panel" id="fine-panel" hidden>
+          <label class="knob">
+            <span class="fig">variety <output id="pw-out">±4%</output></span>
+            <input type="range" id="pw" min="0" max="0.2" step="0.005" value="0.04" style="--fill: var(--mint)">
+            <span class="ends hand" aria-hidden="true"><i>steady</i><i>a bit tipsy</i></span>
+          </label>
+          <label class="knob">
+            <span class="fig">space <output id="rm-out">25</output></span>
+            <input type="range" id="rm" min="0" max="1" step="0.01" value="0.25" style="--fill: var(--lilac)">
+            <span class="ends hand" aria-hidden="true"><i>tiny booth</i><i>big room</i></span>
+          </label>
+        </div>
+      </div>
+      <label class="switch-label login" id="login-wrap" hidden><span>start at login</span><span class="switch"><input type="checkbox" id="login-on" role="switch" aria-label="Start MechForAll at login"><i aria-hidden="true"></i></span></label>
       <button class="chunky quiet-btn" id="open-quiet" type="button">quiet apps <b id="quiet-n">0</b></button>
     </footer>
   </div>
@@ -199,6 +215,7 @@
   <script src="tricks.js"></script>
   <script src="deck.js"></script>
   <script src="devices.js"></script>
+  <script src="tour.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
