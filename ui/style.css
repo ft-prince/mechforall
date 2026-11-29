@@ -120,7 +120,7 @@ button:focus-visible, input:focus-visible { outline: 2px dashed var(--coral); ou
 .tape-b { bottom: -9px; right: 54px; transform: rotate(4deg); background: rgba(246, 184, 200, 0.62); }
 
 .fig-label {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-soft);
@@ -164,13 +164,13 @@ button:focus-visible, input:focus-visible { outline: 2px dashed var(--coral); ou
 
 .title-block {
   border-collapse: collapse;
-  font-size: 10.5px;
+  font-size: 11px;
   margin-top: 2px;
 }
-.title-block th, .title-block td { border: 1.2px solid var(--ink); padding: 5px 8px; text-align: left; white-space: nowrap; }
-.title-block th { font-weight: 400; font-size: 8.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); background: rgba(235, 224, 200, 0.6); }
+.title-block th, .title-block td { border: 1.2px solid var(--ink); padding: 4px 7px; text-align: left; white-space: nowrap; }
+.title-block th { font-weight: 400; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); background: rgba(235, 224, 200, 0.6); }
 .title-block td { font-weight: 600; letter-spacing: 0.04em; }
-.status { min-width: 118px; }
+.status { min-width: 128px; }
 .status::before {
   content: "";
   display: inline-block;
@@ -236,7 +236,7 @@ button:focus-visible, input:focus-visible { outline: 2px dashed var(--coral); ou
   background: #fffaf0;
   box-shadow: 0 3px 0 var(--ink);
   font-family: var(--tech);
-  font-size: 9.5px;
+  font-size: 11px;
   text-align: left;
   vertical-align: top;
   line-height: 1;
@@ -358,7 +358,7 @@ button:focus-visible, input:focus-visible { outline: 2px dashed var(--coral); ou
 .note:active { transform: rotate(0deg) translateX(-3px) scale(0.98); }
 .note[aria-pressed="true"] { transform: rotate(0deg) translateX(-12px); z-index: 1; filter: drop-shadow(4px 6px 0 rgba(30, 27, 24, 0.2)); }
 .note-name { display: block; font-family: var(--hand); font-weight: 700; font-size: 25px; line-height: 1; }
-.note-spec { display: block; margin-top: 3px; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(30, 27, 24, 0.62); }
+.note-spec { display: block; margin-top: 3px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(30, 27, 24, 0.62); }
 .note .circle { position: absolute; left: 4px; top: 1px; width: 180px; height: 38px; overflow: visible; pointer-events: none; }
 .note .circle path {
   fill: none;
@@ -414,7 +414,7 @@ button:focus-visible, input:focus-visible { outline: 2px dashed var(--coral); ou
   mask-image: var(--ink-mask);
   transition: color 0.2s, border-color 0.2s, opacity 0.2s;
 }
-.stamp-small { font-size: 9px; letter-spacing: 0.24em; text-transform: uppercase; }
+.stamp-small { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
 .stamp-big { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: 0.04em; margin: 1px 0 2px; }
 .stamp[aria-pressed="false"] { --stamp: var(--pencil); border-style: dashed; opacity: 0.75; }
 .stamp:hover { filter: brightness(0.92); }
@@ -457,7 +457,7 @@ button:focus-visible, input:focus-visible { outline: 2px dashed var(--coral); ou
   bottom: 6px;
   display: flex;
   justify-content: space-between;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--ink-soft);
 }
 .ruler-nums span { width: 20px; text-align: center; }
