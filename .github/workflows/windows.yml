@@ -45,6 +45,40 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "MechForAll.exe --selftest failed ($($p.ExitCode))" }
           if (-not (Test-Path publish/ui/index.html)) { throw 'ui/ missing from publish output' }
 
+      # Opens the real app (window, WebView2 UI, keyboard hook, audio), types into it, and fails if it crashes or
+      # the UI doesn't load. The screenshot + log are uploaded so a human can see the window actually rendered.
+      - name: Launch smoke test
+        shell: pwsh
+        run: |
+          $log = "$env:LOCALAPPDATA/MechForAll/log.txt"
+          $p = Start-Process -FilePath publish/MechForAll.exe -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) { Get-Content $log -ErrorAction SilentlyContinue; throw "MechForAll.exe quit on launch (exit $($p.ExitCode))" }
+          $shell = New-Object -ComObject WScript.Shell
+          $null = $shell.AppActivate($p.Id)
+          foreach ($k in 'h','e','l','l','o',' ','w','i','n') { $shell.SendKeys($k); Start-Sleep -Milliseconds 120 }
+          Start-Sleep -Seconds 2
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          $bmp.Save("$PWD/smoke/window.png")
+          $alive = -not $p.HasExited
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Copy-Item $log smoke/log.txt -ErrorAction SilentlyContinue
+          Get-Content $log -ErrorAction SilentlyContinue
+          if (-not $alive) { throw 'MechForAll.exe crashed while typing' }
+          $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
+          if ($text -notmatch 'WebView2 .* ready') { throw 'WebView2 never came up' }
+          if ($text -match 'ui failed to load|WebView2 unavailable|ui thread:') { throw 'UI error in log (see above)' }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: smoke/
+
       - name: Zip
         shell: pwsh
         run: |

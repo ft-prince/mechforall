@@ -113,6 +113,7 @@ sealed partial class MainForm : Form
             var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MechForAll", "WebView2");
             var env = await CoreWebView2Environment.CreateAsync(null, dataDir);
             await web.EnsureCoreWebView2Async(env);
+            Log.Info($"WebView2 {env.BrowserVersionString} ready");
         }
         catch (Exception e) when (e is WebView2RuntimeNotFoundException or System.Runtime.InteropServices.COMException)
         {
@@ -140,6 +141,7 @@ sealed partial class MainForm : Form
         core.NewWindowRequested += (_, e) => e.Handled = true; // links never open browser windows inside the app
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith($"https://{UI_HOST}/")) e.Cancel = true; };
         core.WebMessageReceived += (_, e) => OnMessage(e.WebMessageAsJson);
+        core.NavigationCompleted += (_, e) => { if (!e.IsSuccess) Log.Warn($"ui failed to load: {e.WebErrorStatus}"); };
         FitZoom();
         core.Navigate($"https://{UI_HOST}/index.html");
     }
