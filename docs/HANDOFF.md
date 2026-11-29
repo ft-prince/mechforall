@@ -7,8 +7,10 @@ Last updated 2026-11-29, version **0.3.0** (tag `v0.3.0`).
 
 MechForAll makes **any** keyboard and mouse sound like a real mechanical board, in every app, on
 **macOS and Windows**. It's a portfolio piece for Prince Saiyad (ftprince.in) and must match the
-portfolio's hand-drawn "drafting desk / sticker shop" look (paper, ink, coral, mustard, mint, cutting
-mat; fonts Bagel, Fredoka, Caveat, JetBrains Mono). It must never look AI-generic.
+**Desk Unit** look (2026-11-29 redesign, owner-picked): a light aluminium sound box on a warm grey ground
+#d9d8d3, cream LCD screen with the live keyboard, keycap voice buttons, hardware faders, one signal orange
+#ff4a1c for "live"; fonts Bricolage Grotesque / Geist / Geist Mono. App, site and video all use it.
+No comic word stickers popping off keys (owner removed them). It must never look AI-generic.
 
 Features (both platforms unless noted):
 - 16 synthesized keyboard voices (families thocky / clacky / clicky / silly) + 4 mouse voices, press and
@@ -80,18 +82,20 @@ Done and pushed: Windows port + review fixes, device auto-detect, responsive lan
 list + video slot, guided tour, board sizes, plainer wording, faster key path, sleep-friendly audio,
 start at login, mute hotkey, menu/tray volume, v1 demo video (62 s, on the site), tag v0.3.0.
 
+Since 0.3.0 (pushed): Desk Unit redesign of app + site + video + README; CI now launches the real
+Windows exe on windows-latest, types into it and uploads a screenshot + log (artifact `smoke-test`):
+window, WebView2 UI and keyboard hook confirmed working there.
+
 Not verified yet:
-- **The Windows app has never run on a real Windows PC.** CI only builds + selftests. Test the zip:
-  sounds, tray menu + slider, Ctrl+Alt+M, start at login (`--hidden`), tricks, meme cards, idle sleep
-  (`powercfg /requests`).
+- Windows on a real PC with speakers: sounds, tray menu + slider, Ctrl+Alt+M, start at login
+  (`--hidden`), tricks, meme cards, idle sleep (`powercfg /requests`).
 - macOS start-at-login from a real login (may need the app in /Applications).
 
 ## Next steps
 
-1. **Demo video v2** (waiting on the owner's notes for v1): re-capture the current UI (`npm run build`
-   in video/, now at 3× capture), add beats for "learns your devices" and the phone landing page, and
-   decide whether the public cut swaps the two Bollywood meme clips for neutral stickers (copyright).
-   Then copy `video/out/mechforall-demo-web.mp4` + poster (as jpg) into `site/video/`.
+1. Demo video: re-recorded for the Desk Unit UI and on the site. Open: beats for "learns your devices"
+   and the phone landing page; whether the public cut swaps the two Bollywood meme clips (copyright).
+   Leftover design-review nits in the app: bare "?" tour glyph, Clacky's bubble close to the grille.
 2. Deploy the site on Vercel (Root Directory `site`, Framework Other, no build command).
 3. macOS download: needs a Developer ID + notarization for a public .app/.dmg (today: build from source).
 4. Deferred feature ideas (owner to pick): per-app voices, lifetime stats / heatmap (opt-in, privacy
