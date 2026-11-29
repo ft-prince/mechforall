@@ -36,13 +36,19 @@ func appList(muted: Set<String>) -> [[String: Any]] {
     return rows.sorted { ($0["name"] as! String).localizedCaseInsensitiveCompare($1["name"] as! String) == .orderedAscending }
 }
 
-func iconDataURL(_ image: NSImage?) -> String {
-    guard let image, let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: ICON_SIZE, pixelsHigh: ICON_SIZE, bitsPerSample: 8,
-                                                 samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                                                 bytesPerRow: 0, bitsPerPixel: 0) else { return "" }
+func iconDataURL(_ image: NSImage?) -> String { imageDataURL(image, size: ICON_SIZE) }
+
+/// Square PNG data URL, image aspect-fit inside (transparent edges).
+func imageDataURL(_ image: NSImage?, size: Int) -> String {
+    guard let image, image.size.width > 0, image.size.height > 0,
+          let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8,
+                                     samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                     bytesPerRow: 0, bitsPerPixel: 0) else { return "" }
+    let side = CGFloat(size), scale = min(side / image.size.width, side / image.size.height)
+    let w = image.size.width * scale, h = image.size.height * scale
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    image.draw(in: NSRect(x: 0, y: 0, width: ICON_SIZE, height: ICON_SIZE))
+    image.draw(in: NSRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:]).map { "data:image/png;base64," + $0.base64EncodedString() } ?? ""
 }

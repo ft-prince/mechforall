@@ -11,6 +11,7 @@ swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13" macos/*.swift -o 
 "$APP/Contents/MacOS/MechForAll" --selftest
 
 cp -R ui "$APP/Contents/Resources/ui"
+cp brand/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -20,6 +21,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>in.ftprince.mechforall</string>
   <key>CFBundleExecutable</key><string>MechForAll</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
@@ -28,8 +30,13 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 
-# ponytail: ad-hoc signature, so macOS forgets the Input Monitoring grant on every rebuild. Sign with a Developer ID for releases.
-codesign --force --sign - "$APP"
+# A stable signature keeps Input Monitoring + Accessibility granted across rebuilds. Releases need a Developer ID.
+if scripts/dev-cert.sh check; then
+  scripts/dev-cert.sh sign "$APP"
+else
+  codesign --force --sign - "$APP"
+  echo "note: ad-hoc signed, so macOS forgets permissions on every rebuild. Run scripts/dev-cert.sh once to fix that."
+fi
 echo "built $APP"
 
 if [ "${1:-}" = "--run" ]; then open "$APP"; fi

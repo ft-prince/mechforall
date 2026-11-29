@@ -12,6 +12,8 @@ final class InputTap {
     var onKey: ((_ keyCode: Int, _ isDown: Bool) -> Void)?
     var onMouse: ((_ button: MouseButton, _ isDown: Bool) -> Void)?
     var onScroll: ((_ direction: Int) -> Void)?
+    /// Every non-repeat key press with its modifiers (moments: ⌘C → meme card).
+    var onKeyCombo: ((_ keyCode: Int, _ flags: CGEventFlags) -> Void)?
     /// Sees every physical event after sounds; return true to swallow (only honoured by an active tap).
     var filter: ((InputEvent) -> Bool)?
     private var port: CFMachPort?
@@ -45,7 +47,8 @@ final class InputTap {
     func start() -> Bool {
         guard port == nil else { return true }
         let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp, .rightMouseDown,
-                                    .rightMouseUp, .otherMouseDown, .otherMouseUp, .scrollWheel]
+                                    .rightMouseUp, .otherMouseDown, .otherMouseUp, .scrollWheel,
+                                    .rightMouseDragged, .otherMouseDragged] // drags: let a held trick button fall back to a real drag
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         let make = { (options: CGEventTapOptions) in
             CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: options, eventsOfInterest: mask,
@@ -71,7 +74,10 @@ final class InputTap {
             if let port { CGEvent.tapEnable(tap: port, enable: true) }
             return false
         case .keyDown:
-            if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { onKey?(keyCode(event), true) }
+            if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                onKey?(keyCode(event), true)
+                onKeyCombo?(keyCode(event), event.flags)
+            }
             return filter?(.keyDown(code: keyCode(event), flags: event.flags)) ?? false
         case .keyUp:
             onKey?(keyCode(event), false)
@@ -84,17 +90,20 @@ final class InputTap {
             return filter?(.modifier(code: code, isDown: isDown)) ?? false
         case .leftMouseDown, .leftMouseUp:
             onMouse?(.left, type == .leftMouseDown)
-            return filter?(.mouse(buttonNumber: 0, isDown: type == .leftMouseDown)) ?? false
+            return filter?(.mouse(buttonNumber: 0, isDown: type == .leftMouseDown, at: event.location)) ?? false
         case .rightMouseDown, .rightMouseUp:
             onMouse?(.right, type == .rightMouseDown)
-            return filter?(.mouse(buttonNumber: 1, isDown: type == .rightMouseDown)) ?? false
+            return filter?(.mouse(buttonNumber: 1, isDown: type == .rightMouseDown, at: event.location)) ?? false
         case .otherMouseDown, .otherMouseUp:
             let number = event.getIntegerValueField(.mouseEventButtonNumber)
             onMouse?(number == BUTTON_BACK ? .back : number == BUTTON_FORWARD ? .forward : .middle, type == .otherMouseDown)
-            return filter?(.mouse(buttonNumber: number, isDown: type == .otherMouseDown)) ?? false
+            return filter?(.mouse(buttonNumber: number, isDown: type == .otherMouseDown, at: event.location)) ?? false
         case .scrollWheel:
             scroll(event)
             return false
+        case .rightMouseDragged, .otherMouseDragged:
+            _ = filter?(.drag(buttonNumber: event.getIntegerValueField(.mouseEventButtonNumber), at: event.location))
+            return false // never swallow movement
         default:
             return false
         }

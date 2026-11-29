@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="rgba(214,239,226,0.10)" stroke-width="2"/></pattern>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.10"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.32"/></filter>
+    <path id="cap" d="M16 36 Q16 26 27 25 L73 25 Q84 26 84 36 L88 78 Q88 88 78 88 L22 88 Q12 88 12 78 Z"/>
+  </defs>
+  <g filter="url(#drop)">
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="#1d4a42"/>
+    <g clip-path="url(#sq)">
+      <rect x="100" y="100" width="824" height="824" fill="url(#grid)"/>
+      <rect x="100" y="100" width="824" height="824" fill="url(#sheen)"/>
+    </g>
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="none" stroke="#1e1b18" stroke-width="14"/>
+  </g>
+  <!-- Clacky + sound, mark geometry scaled 5.4x -->
+  <g transform="translate(188 236) scale(5.4)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(4.5 4.5)" fill="#0b211d"><use href="#cap"/><rect x="23" y="18" width="54" height="50" rx="12"/></g>
+    <use href="#cap" fill="#e3a92b" stroke="#1e1b18" stroke-width="4"/>
+    <rect x="23" y="18" width="54" height="50" rx="12" fill="#f8e08e" stroke="#1e1b18" stroke-width="4"/>
+    <ellipse cx="40" cy="41" rx="4.8" ry="6.4" fill="#1e1b18"/>
+    <ellipse cx="60" cy="41" rx="4.8" ry="6.4" fill="#1e1b18"/>
+    <circle cx="38.3" cy="38.4" r="1.8" fill="#fff"/>
+    <circle cx="58.3" cy="38.4" r="1.8" fill="#fff"/>
+    <ellipse cx="30.5" cy="52" rx="5.5" ry="3.2" fill="#f6b8c8"/>
+    <ellipse cx="69.5" cy="52" rx="5.5" ry="3.2" fill="#f6b8c8"/>
+    <path d="M45 53 Q50 58.5 55 53" fill="none" stroke="#1e1b18" stroke-width="3"/>
+    <path d="M96 40 Q103 51 96 62" fill="none" stroke="#d9573a" stroke-width="5"/>
+    <path d="M104 31 Q117 51 104 71" fill="none" stroke="#d9573a" stroke-width="5"/>
+  </g>
+</svg>

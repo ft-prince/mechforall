@@ -148,9 +148,9 @@
 .mixer {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr auto;
+  grid-template-columns: repeat(4, 1fr) auto;
   align-items: end;
-  gap: 22px;
+  gap: 18px;
   padding: 10px 18px 12px;
   border: var(--line);
   border-radius: 18px;

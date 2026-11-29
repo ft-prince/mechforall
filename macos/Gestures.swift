@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // Pure gesture state machines. No timers, no events: the caller feeds timestamps (seconds),
@@ -6,7 +7,9 @@ import Foundation
 enum Gesture: String, CaseIterable, Codable { case click, double, hold }
 
 let HOLD_SECONDS = 0.45
-let MOUSE_DOUBLE_SECONDS = 0.28
+let MOUSE_DOUBLE_SECONDS = 0.28 // default; the engine passes the system double-click speed, clamped
+let MOUSE_DOUBLE_RANGE = 0.2...0.35
+let DRAG_CANCEL_PX = 6.0
 let KEY_DOUBLE_SECONDS = 0.30
 let KEY_TAP_MAX_SECONDS = 0.30
 
@@ -15,15 +18,24 @@ enum GestureOutput: Equatable { case fire(Gesture), replay }
 /// One swallowed mouse button. Unbound gestures fall back to `.replay` (the original click is re-posted).
 struct MouseGestureDetector {
     var bound: Set<Gesture>
+    let doubleWindow: Double
     private enum Phase { case idle, down(at: Double), waiting(upAt: Double), consumeUp }
     private var phase = Phase.idle
 
-    init(bound: Set<Gesture>) { self.bound = bound }
+    init(bound: Set<Gesture>, doubleWindow: Double = MOUSE_DOUBLE_SECONDS) {
+        self.bound = bound
+        self.doubleWindow = min(max(doubleWindow, MOUSE_DOUBLE_RANGE.lowerBound), MOUSE_DOUBLE_RANGE.upperBound)
+    }
+
+    /// Pressed and nothing decided yet: a drag now means "the user wanted the real button".
+    var isUndecided: Bool { if case .down = phase { return true } else { return false } }
+
+    mutating func cancel() { phase = .idle }
 
     var deadline: Double? {
         switch phase {
         case let .down(at) where bound.contains(.hold): return at + HOLD_SECONDS
-        case let .waiting(upAt): return upAt + MOUSE_DOUBLE_SECONDS
+        case let .waiting(upAt): return upAt + doubleWindow
         default: return nil
         }
     }
@@ -54,7 +66,7 @@ struct MouseGestureDetector {
         case let .down(at) where bound.contains(.hold) && now - at >= HOLD_SECONDS:
             phase = .consumeUp
             return [.fire(.hold)]
-        case let .waiting(upAt) where now - upAt >= MOUSE_DOUBLE_SECONDS:
+        case let .waiting(upAt) where now - upAt >= doubleWindow:
             phase = .idle
             return [singleClick]
         default:
@@ -64,6 +76,9 @@ struct MouseGestureDetector {
 
     private var singleClick: GestureOutput { bound.contains(.click) ? .fire(.click) : .replay }
 }
+
+/// Moved far enough while held to count as a drag (pure, selftested).
+func isDrag(from a: CGPoint, to b: CGPoint) -> Bool { hypot(b.x - a.x, b.y - a.y) > DRAG_CANCEL_PX }
 
 /// One modifier key pressed *alone*. Never swallows; any other input cancels.
 struct KeyGestureDetector {
@@ -134,6 +149,17 @@ func runGestureSelfTest() {
     precondition(mouse([.click, .double], [("down", 0), ("up", 0.05), ("down", 0.15), ("up", 0.2)]) == [.fire(.double)], "mouse double")
     precondition(mouse([.click, .double], [("down", 0), ("up", 0.05), ("tick", 0.34)]) == [.fire(.click)], "click after double window")
     precondition(mouse([.double], [("down", 0), ("up", 0.05), ("tick", 0.34)]) == [.replay], "single replays when only double bound")
+    precondition(MouseGestureDetector(bound: [], doubleWindow: 2).doubleWindow == 0.35, "double window clamped high")
+    precondition(MouseGestureDetector(bound: [], doubleWindow: 0.01).doubleWindow == 0.2, "double window clamped low")
+    var slow = MouseGestureDetector(bound: [.double], doubleWindow: 0.35)
+    _ = slow.down(now: 0); _ = slow.up(now: 0.05)
+    precondition(slow.timeout(now: 0.3).isEmpty && slow.down(now: 0.33) == [.fire(.double)], "slow double fits a wider window")
+    var dragged = MouseGestureDetector(bound: [.hold])
+    _ = dragged.down(now: 0)
+    precondition(dragged.isUndecided, "pressed = undecided")
+    dragged.cancel()
+    precondition(!dragged.isUndecided && dragged.deadline == nil && dragged.up(now: 0.1).isEmpty, "cancelled drag lets the up through")
+    precondition(isDrag(from: .zero, to: CGPoint(x: 5, y: 3)) == false && isDrag(from: .zero, to: CGPoint(x: 5, y: 5)), "drag threshold")
 
     func key(_ bound: Set<Gesture>, _ steps: [(String, Double)]) -> [GestureOutput] {
         var d = KeyGestureDetector(bound: bound), out: [GestureOutput] = []

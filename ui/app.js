@@ -102,6 +102,8 @@ function animateKey(code, isDown) {
   els.forEach((el) => el.classList.toggle('down', isDown))
   if (!isDown) return
   heartbeat()
+  combo.hit()
+  if (code === 49 || code === RETURN_KEY) shake($('.desk'))
   const now = performance.now()
   keyTimes = [...keyTimes.filter((t) => now - t < WPM_WINDOW_MS), now]
   const word = wordFor(code)
@@ -145,7 +147,7 @@ function isAudible(device) {
 // ---------- sound shop ----------
 
 function profilesForTab() {
-  if (ui.tab === 'mouse') return state.mouseProfiles.map((p) => ({ ...p, family: 'mouse' }))
+  if (ui.tab === 'mouse') return state.mouseProfiles.map((p) => ({ ...p, family: p.custom ? 'custom' : 'mouse' }))
   return state.keyboardProfiles.filter((p) => ui.filter === 'all' || p.family === ui.filter)
 }
 
@@ -160,7 +162,7 @@ function renderShop() {
   if (signature !== shopSignature) {
     shopSignature = signature
     renderChips()
-    $('#cards').replaceChildren(...list.map(cardFor))
+    $('#cards').replaceChildren(...list.map(cardFor), importCard(list.length))
   }
   const selected = ui.tab === 'mouse' ? state.mouseProfile : state.keyboardProfile
   for (const card of document.querySelectorAll('.card')) card.setAttribute('aria-pressed', String(card.dataset.id === selected))
@@ -172,11 +174,13 @@ function renderChips() {
     chips.innerHTML = '<span class="hand" style="font-size:18px;color:var(--ink-soft)">tip: scroll a notched wheel for ticks</span>'
     return
   }
-  chips.replaceChildren(...['all', ...Object.keys(FAMILIES).filter((f) => f !== 'mouse')].map((family) => {
+  const hasCustom = state.keyboardProfiles.some((p) => p.family === 'custom')
+  const families = Object.keys(FAMILIES).filter((f) => f !== 'mouse' && (f !== 'custom' || hasCustom))
+  chips.replaceChildren(...['all', ...families].map((family) => {
     const chip = document.createElement('button')
     chip.type = 'button'
     chip.className = 'chip'
-    chip.textContent = family
+    chip.textContent = FAMILIES[family]?.label ?? family
     chip.style.setProperty('--chip', FAMILIES[family]?.chip ?? 'var(--butter)')
     chip.setAttribute('aria-pressed', String(ui.filter === family))
     chip.addEventListener('click', () => { ui = { ...ui, filter: family }; renderShop() })
@@ -198,7 +202,37 @@ function cardFor(profile, i) {
     <span class="card-meta"><span class="card-family">${family.label}</span><svg viewBox="0 0 46 16" aria-hidden="true"><path d="${family.wave}"/></svg></span>`
   card.querySelector('.card-name').textContent = profile.name // names come from native: never innerHTML
   card.addEventListener('click', () => pickProfile(profile.id))
+  if (profile.custom) card.append(removeButton(profile))
   li.append(card)
+  return li
+}
+
+/** Two-step delete so a stray click can't nuke a pack. */
+function removeButton(profile) {
+  const btn = document.createElement('span')
+  btn.className = 'card-remove'
+  btn.setAttribute('role', 'button')
+  btn.tabIndex = 0
+  btn.textContent = 'remove'
+  btn.setAttribute('aria-label', `Remove ${profile.name}`)
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    if (!btn.classList.contains('is-armed')) {
+      btn.classList.add('is-armed')
+      btn.textContent = 'sure?'
+      setTimeout(() => { btn.classList.remove('is-armed'); btn.textContent = 'remove' }, 2500)
+      return
+    }
+    send('removePack', { id: profile.id })
+  })
+  return btn
+}
+
+function importCard(i) {
+  const li = document.createElement('li')
+  li.style.setProperty('--i', i)
+  li.innerHTML = '<button class="import-card" type="button">+ your own sounds<small>.wav .mp3 .m4a .flac · mechvibes packs</small></button>'
+  li.querySelector('button').addEventListener('click', () => send('importPack', { device: ui.tab }))
   return li
 }
 
@@ -285,6 +319,7 @@ const SLIDERS = [
   { id: 'kv', key: 'keyboardVolume', cmd: 'setKeyboardVolume', max: 1, show: (v) => Math.round(v * 100) },
   { id: 'mv', key: 'mouseVolume', cmd: 'setMouseVolume', max: 1, show: (v) => Math.round(v * 100) },
   { id: 'pw', key: 'pitchWobble', cmd: 'setPitchWobble', max: 0.2, show: (v) => `±${Math.round(v * 100)}%` },
+  { id: 'rm', key: 'room', cmd: 'setRoom', max: 1, show: (v) => Math.round(v * 100) },
 ]
 
 function buildMixer() {
@@ -298,6 +333,7 @@ function buildMixer() {
   }
   $('#kv').addEventListener('change', previewKeys)
   $('#pw').addEventListener('change', previewKeys)
+  $('#rm').addEventListener('change', previewKeys)
   $('#mv').addEventListener('change', previewMouse)
   $('#mouse-on').addEventListener('change', (e) => {
     state = { ...state, mouseEnabled: e.target.checked }
@@ -393,6 +429,7 @@ window.mech = {
   },
   scroll(direction) { animateScroll(direction > 0 ? 1 : -1) },
   apps(list) { if (Array.isArray(list)) renderApps(list) },
+  toast(t) { if (t?.text) toast(t.kind, String(t.text)) },
 }
 
 // ---------- boot ----------
@@ -451,6 +488,7 @@ buildMixer()
 bootDecor()
 bootInput()
 bootTricks()
+bootDeck()
 render()
 setInterval(tickWpm, 500)
 send('ready')

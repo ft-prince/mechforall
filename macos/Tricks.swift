@@ -4,7 +4,8 @@ import Cocoa
 enum InputEvent {
     case keyDown(code: Int, flags: CGEventFlags)
     case modifier(code: Int, isDown: Bool)
-    case mouse(buttonNumber: Int64, isDown: Bool)
+    case mouse(buttonNumber: Int64, isDown: Bool, at: CGPoint)
+    case drag(buttonNumber: Int64, at: CGPoint)
 }
 
 /// Turns raw input into trick gestures. Mouse buttons with tricks are swallowed (active tap only)
@@ -19,8 +20,9 @@ final class TrickEngine {
     private var mouse: [Int64: MouseGestureDetector] = [:]
     private var keys: [Int: KeyGestureDetector] = [:]
     private var swallowedDown = Set<Int64>() // only swallow an up whose down we swallowed
+    private var downAt: [Int64: CGPoint] = [:]
     private var timers: [String: Timer] = [:]
-    private var isRecording = false
+    private(set) var isRecording = false
 
     func configure(tricks: [Trick], enabled: Bool) {
         self.tricks = tricks
@@ -33,7 +35,7 @@ final class TrickEngine {
         for t in TRICK_TRIGGERS {
             let bound = Set(tricks.filter { $0.trigger == t.id }.map(\.gesture))
             guard !bound.isEmpty else { continue }
-            if let n = t.buttonNumber { mouse[n] = MouseGestureDetector(bound: bound) }
+            if let n = t.buttonNumber { mouse[n] = MouseGestureDetector(bound: bound, doubleWindow: NSEvent.doubleClickInterval) }
             if let k = t.keyCode { keys[k] = KeyGestureDetector(bound: bound) }
         }
     }
@@ -64,11 +66,21 @@ final class TrickEngine {
             emit(out, trigger: "key.\(code)", buttonNumber: nil)
             scheduleKey(code, deadline: d.deadline, now: now)
             return false
-        case let .mouse(n, isDown):
+        case let .drag(n, at):
+            guard swallowedDown.contains(n), let start = downAt[n], var d = mouse[n], d.isUndecided, isDrag(from: start, to: at) else { return false }
+            // They wanted the real button (drag-to-pan, right-drag in games): hand it back, untouched from here on.
+            d.cancel()
+            mouse[n] = d
+            swallowedDown.remove(n)
+            schedule("m\(n)", deadline: nil, now: now) {}
+            replayDown(buttonNumber: n, at: start)
+            return false
+        case let .mouse(n, isDown, at):
             if isDown { cancelKeys(except: nil) }
             guard canSwallow, var d = mouse[n] else { return false }
             if isDown {
                 swallowedDown.insert(n)
+                downAt[n] = at
             } else if swallowedDown.remove(n) == nil {
                 return false
             }

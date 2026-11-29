@@ -18,6 +18,7 @@ const FAMILIES = {
   clacky: { label: 'clacky', chip: 'var(--butter)', words: ['CLACK!', 'tak', 'klak', 'tk!'], wave: 'M2 12 L8 2 L12 14 L18 4 L24 12 L30 6 L36 12 L44 10' },
   clicky: { label: 'clicky', chip: 'var(--sky)', words: ['CLICK!', 'tik', 'klik', 'CLIK'], wave: 'M2 10 L10 10 L12 0 L14 16 L16 10 L28 10 L30 2 L32 14 L34 10 L44 10' },
   silly: { label: 'silly', chip: 'var(--pink)', words: ['POP!', 'blip', 'boing', 'plip'], wave: 'M2 10 C 6 0, 10 0, 12 10 C 14 18, 20 18, 22 8 C 24 0, 32 2, 34 10 C 36 16, 42 16, 44 8' },
+  custom: { label: 'yours', chip: 'var(--cream)', words: ['tok', 'tik', 'clk'], wave: 'M2 10 C 10 10, 10 2, 16 2 S 22 16, 28 16 S 36 6, 44 8' },
   mouse: { label: 'mouse', chip: 'var(--lilac)', words: ['CLICK!', 'clk', 'tk'], wave: 'M2 10 L14 10 L16 2 L18 14 L20 10 L44 10' },
 }
 
@@ -35,7 +36,7 @@ const WORDS_BY_ID = {
 
 const STAR_COLORS = ['var(--butter)', 'var(--pink)', 'var(--sky)', 'var(--mint-soft)']
 
-const TICKER_TEXT = ['MECH FOR ALL', '<b>ANY</b> KEYBOARD', '<b>ANY</b> MOUSE', '16 VOICES', 'WHEEL TICKS', 'QUIET APPS', 'MADE AT FTPRINCE.IN']
+const TICKER_TEXT = ['MECH FOR ALL', '<b>ANY</b> KEYBOARD', '<b>ANY</b> MOUSE', '16 VOICES', 'YOUR OWN SOUNDS', 'TRICKS', 'MEME DECK', 'QUIET APPS', 'MADE AT FTPRINCE.IN']
 
 // Used only when opened in a plain browser (no native shell): mirrors the native list.
 const DEMO_STATE = {
@@ -51,16 +52,24 @@ const DEMO_STATE = {
     .map(([id, name]) => ({ id, name })),
   tricks: [],
   tricksEnabled: true,
+  room: 0.25,
+  deckEnabled: true,
+  moments: [
+    { id: 'm-copy', keyCode: 8, modifiers: ['cmd'], caption: 'copied!', enabled: true, soundName: '', imageName: '', imagePreview: '' },
+    { id: 'm-paste', keyCode: 9, modifiers: ['cmd'], caption: 'pasted!', enabled: true, soundName: '', imageName: '', imagePreview: '' },
+    { id: 'm-undo', keyCode: 6, modifiers: ['cmd'], caption: 'oops, undo', enabled: true, soundName: '', imageName: '', imagePreview: '' },
+    { id: 'm-save', keyCode: 1, modifiers: ['cmd'], caption: 'saved ✦', enabled: true, soundName: '', imageName: '', imagePreview: '' },
+  ],
   accessibility: true,
   trickTriggers: [
     ['mouse.middle', 'Middle button', 'mouse', ['click', 'double', 'hold']], ['mouse.back', 'Back button', 'mouse', ['click', 'double', 'hold']],
     ['mouse.forward', 'Forward button', 'mouse', ['click', 'double', 'hold']], ['mouse.right', 'Right button', 'mouse', ['hold']],
     ['key.54', 'Right ⌘', 'key', ['double', 'hold']], ['key.61', 'Right ⌥', 'key', ['double', 'hold']], ['key.60', 'Right ⇧', 'key', ['double', 'hold']],
-    ['key.62', 'Right ⌃', 'key', ['double', 'hold']], ['key.63', 'fn', 'key', ['double', 'hold']],
+    ['key.62', 'Right ⌃', 'key', ['double', 'hold']], ['key.63', 'fn', 'key', ['double']],
   ].map(([id, name, device, gestures]) => ({ id, name, device, gestures })),
   trickActions: [
     ['missionControl', 'Mission Control', 'windows'], ['appExpose', 'App Exposé', 'windows'], ['showDesktop', 'Show Desktop', 'windows'],
-    ['back', 'Back (⌘[)', 'navigate'], ['forward', 'Forward (⌘])', 'navigate'], ['playPause', 'Play / Pause', 'media'],
+    ['back', 'Back (⌘[)', 'navigate'], ['forward', 'Forward (⌘])', 'navigate'], ['zoomIn', 'Zoom In (⌘+)', 'view'], ['zoomOut', 'Zoom Out (⌘−)', 'view'], ['zoomReset', 'Actual Size (⌘0)', 'view'], ['playPause', 'Play / Pause', 'media'],
     ['nextTrack', 'Next Track', 'media'], ['prevTrack', 'Previous Track', 'media'], ['volumeUp', 'Volume Up', 'media'],
     ['volumeDown', 'Volume Down', 'media'], ['mute', 'Mute', 'media'], ['copy', 'Copy', 'edit'], ['paste', 'Paste', 'edit'],
     ['undo', 'Undo', 'edit'], ['screenshot', 'Screenshot (⇧⌘5)', 'edit'], ['lockScreen', 'Lock Screen (⌃⌘Q)', 'system'],

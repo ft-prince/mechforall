@@ -4,7 +4,7 @@
 
 const GESTURE_NAMES = { click: 'click', double: 'double click', hold: 'long press' }
 const KEY_GESTURE_NAMES = { double: 'double tap', hold: 'hold alone' }
-const GROUP_ORDER = ['windows', 'navigate', 'media', 'edit', 'system', 'apps']
+const GROUP_ORDER = ['windows', 'navigate', 'view', 'media', 'edit', 'system', 'apps']
 const MOD_SYMBOLS = { ctrl: '⌃', opt: '⌥', shift: '⇧', cmd: '⌘' }
 const GESTURE_ICONS = {
   click: '<circle cx="15" cy="10" r="4"/>',
@@ -44,8 +44,10 @@ function actionLabel(action) {
 function renderTricks() {
   const isTricks = ui.mode === 'tricks'
   for (const tab of document.querySelectorAll('.folder-tabs [role="tab"]')) tab.setAttribute('aria-selected', String(tab.dataset.mode === ui.mode))
-  $('#sound-pane').hidden = isTricks
-  $('#trick-pane').hidden = !isTricks
+  $('#sound-pane').hidden = ui.mode !== 'sounds'
+  $('#trick-pane').hidden = ui.mode !== 'tricks'
+  $('#deck-pane').hidden = ui.mode !== 'deck'
+  renderDeck()
   $('.desk').classList.toggle('is-tricks', isTricks)
   renderDeskMarks()
   if (!isTricks) return
@@ -150,11 +152,39 @@ function pill(action, current) {
 
 // ---------- actions ----------
 
+// ---------- camera: zoom the desk onto the picked button ----------
+
+const ZOOM = { mouse: 2.3, key: 1.75 }
+
+function zoomTo(id) {
+  const rig = $('.rig')
+  const el = id && triggerEl(id)
+  if (!el) { zoomOut(); return }
+  rig.style.transform = 'none' // measure at rest, then fly
+  const desk = $('.desk').getBoundingClientRect()
+  const r = rig.getBoundingClientRect()
+  const t = el.getBoundingClientRect()
+  const scale = id.startsWith('mouse.') ? ZOOM.mouse : ZOOM.key
+  const cx = t.left + t.width / 2 - r.left
+  const cy = t.top + t.height / 2 - r.top
+  const dx = desk.left + desk.width / 2 - r.left - cx * scale
+  const dy = desk.top + desk.height * 0.46 - r.top - cy * scale
+  void rig.offsetWidth
+  rig.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`
+  $('.desk').classList.add('is-zoomed')
+}
+
+function zoomOut() {
+  $('.rig').style.transform = ''
+  $('.desk').classList.remove('is-zoomed')
+}
+
 function selectTrigger(id) {
   const trigger = triggerById(id)
   if (!trigger) return
   ui = { ...ui, mode: 'tricks', trigger: id, gesture: trigger.gestures[0], recording: false }
   renderTricks()
+  zoomTo(id)
   mascot.say(`what should ${trigger.name.toLowerCase()} do?`, { force: true })
 }
 
@@ -194,6 +224,7 @@ function bootTricks() {
     tab.addEventListener('click', () => {
       ui = { ...ui, mode: tab.dataset.mode, recording: false }
       renderTricks()
+      if (ui.mode === 'tricks' && ui.trigger) zoomTo(ui.trigger); else zoomOut()
       if (ui.mode === 'tricks' && !ui.trigger) mascot.say('click a lilac button ✦', { force: true })
     })
   }
@@ -206,6 +237,13 @@ function bootTricks() {
     send('setTricksEnabled', { value: state.tricksEnabled })
   })
   $('#grant-ax').addEventListener('click', () => send('openAccessibility'))
+  $('#zoom-out').addEventListener('click', () => { ui = { ...ui, trigger: null, gesture: null }; zoomOut(); renderTricks() })
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !$('.desk').classList.contains('is-zoomed')) return
+    ui = { ...ui, trigger: null, gesture: null, recording: false }
+    zoomOut()
+    renderTricks()
+  })
 
   Object.assign(window.mech, {
     trickFired(trigger, gesture) {

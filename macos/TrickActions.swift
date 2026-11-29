@@ -6,7 +6,8 @@ let SYNTHETIC_EVENT_TAG: Int64 = 0x4D_4641_4C4C // "MFALL"
 private let MISSION_CONTROL = "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"
 private let MODIFIER_FLAGS: [String: CGEventFlags] = ["cmd": .maskCommand, "opt": .maskAlternate, "ctrl": .maskControl, "shift": .maskShift]
 private enum Key { static let leftBracket: CGKeyCode = 33, rightBracket: CGKeyCode = 30, c: CGKeyCode = 8, v: CGKeyCode = 9,
-                   z: CGKeyCode = 6, five: CGKeyCode = 23, q: CGKeyCode = 12 }
+                   z: CGKeyCode = 6, five: CGKeyCode = 23, q: CGKeyCode = 12,
+                   equals: CGKeyCode = 24, minus: CGKeyCode = 27, zero: CGKeyCode = 29 }
 private enum Aux { static let soundUp: Int32 = 0, soundDown: Int32 = 1, mute: Int32 = 7, play: Int32 = 16, next: Int32 = 17, previous: Int32 = 18 }
 
 // MARK: - Model
@@ -41,7 +42,7 @@ let TRICK_TRIGGERS: [TrickTrigger] = [
     TrickTrigger(id: "key.61", name: "Right ⌥", gestures: [.double, .hold], keyCode: 61),
     TrickTrigger(id: "key.60", name: "Right ⇧", gestures: [.double, .hold], keyCode: 60),
     TrickTrigger(id: "key.62", name: "Right ⌃", gestures: [.double, .hold], keyCode: 62),
-    TrickTrigger(id: "key.63", name: "fn", gestures: [.double, .hold], keyCode: 63),
+    TrickTrigger(id: "key.63", name: "fn", gestures: [.double], keyCode: 63), // holding fn/globe belongs to macOS (emoji, dictation)
 ]
 
 let TRICK_ACTIONS: [(kind: String, name: String, group: String)] = [
@@ -49,6 +50,7 @@ let TRICK_ACTIONS: [(kind: String, name: String, group: String)] = [
     ("back", "Back (⌘[)", "navigate"), ("forward", "Forward (⌘])", "navigate"),
     ("playPause", "Play / Pause", "media"), ("nextTrack", "Next Track", "media"), ("prevTrack", "Previous Track", "media"),
     ("volumeUp", "Volume Up", "media"), ("volumeDown", "Volume Down", "media"), ("mute", "Mute", "media"),
+    ("zoomIn", "Zoom In (⌘+)", "view"), ("zoomOut", "Zoom Out (⌘−)", "view"), ("zoomReset", "Actual Size (⌘0)", "view"),
     ("copy", "Copy", "edit"), ("paste", "Paste", "edit"), ("undo", "Undo", "edit"), ("screenshot", "Screenshot (⇧⌘5)", "edit"),
     ("lockScreen", "Lock Screen (⌃⌘Q)", "system"), ("toggleSounds", "Toggle MechForAll sounds", "system"),
     ("openApp", "Open App…", "apps"), ("shortcut", "Keyboard Shortcut…", "apps"),
@@ -102,6 +104,9 @@ func runTrickAction(_ action: TrickAction, toggleSounds: () -> Void) {
     case "volumeUp": postAux(Aux.soundUp)
     case "volumeDown": postAux(Aux.soundDown)
     case "mute": postAux(Aux.mute)
+    case "zoomIn": postKey(Key.equals, .maskCommand) // ⌘= is what apps bind as "⌘+"
+    case "zoomOut": postKey(Key.minus, .maskCommand)
+    case "zoomReset": postKey(Key.zero, .maskCommand)
     case "copy": postKey(Key.c, .maskCommand)
     case "paste": postKey(Key.v, .maskCommand)
     case "undo": postKey(Key.z, .maskCommand)
@@ -167,6 +172,15 @@ func replayClick(buttonNumber: Int64) {
     }
 }
 
+/// A held trick button turned into a drag: give the app the real press, where it actually happened.
+func replayDown(buttonNumber: Int64, at location: CGPoint) {
+    let isRight = buttonNumber == 1
+    let e = tagged(CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: isRight ? .rightMouseDown : .otherMouseDown,
+                           mouseCursorPosition: location, mouseButton: isRight ? .right : .center))
+    e?.setIntegerValueField(.mouseEventButtonNumber, value: buttonNumber)
+    e?.post(tap: .cghidEventTap)
+}
+
 /// Part of `--selftest`: the JS boundary rejects bad tricks.
 func runTrickValidationSelfTest() {
     precondition(validTrick(trigger: "mouse.middle", gesture: "click", action: ["kind": "missionControl"]) != nil, "valid trick")
@@ -177,5 +191,8 @@ func runTrickValidationSelfTest() {
     precondition(validTrick(trigger: "key.54", gesture: "double", action: ["kind": "shortcut", "keyCode": 200]) == nil, "keyCode range")
     precondition(validTrick(trigger: "key.54", gesture: "double", action: ["kind": "shortcut", "keyCode": 8, "modifiers": ["hyper"]]) == nil, "bad modifier")
     precondition(validTrick(trigger: "key.54", gesture: "hold", action: ["kind": "shortcut", "keyCode": 8, "modifiers": ["cmd", "cmd"]])?.action.modifiers == ["cmd"], "dedup modifiers")
-    precondition(validTrick(trigger: "key.63", gesture: "hold", action: ["kind": "openApp", "path": "/etc/passwd"]) == nil, "openApp needs an .app")
+    precondition(validTrick(trigger: "key.61", gesture: "hold", action: ["kind": "openApp", "path": "/etc/passwd"]) == nil, "openApp needs an .app")
+    precondition(validTrick(trigger: "key.63", gesture: "hold", action: ["kind": "copy"]) == nil, "fn is double-tap only")
+    precondition(validTrick(trigger: "key.63", gesture: "double", action: ["kind": "zoomIn"]) != nil, "zoom actions exist")
+    precondition(Set(TRICK_ACTIONS.map(\.kind)).count == TRICK_ACTIONS.count, "action kinds unique")
 }

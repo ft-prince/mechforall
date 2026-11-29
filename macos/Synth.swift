@@ -178,6 +178,24 @@ private func render(_ r: Recipe, pitch: Double, decayScale: Double, level: Doubl
     return normalized(shaped, to: Double(OUTPUT_PEAK) * level).map(Float.init)
 }
 
+// MARK: - Moments jingle
+
+private let JINGLE_NOTES: [(at: Double, freq: Double, decay: Double)] = [(0, 1046.5, 0.09), (0.07, 1318.5, 0.09), (0.14, 1568, 0.1), (0.21, 2093, 0.32)]
+private let JINGLE_SECONDS = 0.75
+
+/// A tiny "ta-da!" for moments without their own sound: C–E–G–C arpeggio, triangle wave + sparkle octave.
+func synthesizeJingle() -> [Float] {
+    let count = Int(JINGLE_SECONDS * SAMPLE_RATE)
+    var mix = [Double](repeating: 0, count: count)
+    for note in JINGLE_NOTES {
+        let offset = Int(note.at * SAMPLE_RATE)
+        let body = renderTone(Tone(freq: note.freq, decay: note.decay, level: 1, wave: .triangle), pitch: 1, decayScale: 1, count: count - offset)
+        let sparkle = renderTone(Tone(freq: note.freq * 2, decay: note.decay * 0.5, level: 0.25), pitch: 1, decayScale: 1, count: count - offset)
+        for i in 0..<(count - offset) { mix[offset + i] += body[i] + sparkle[i] }
+    }
+    return normalized(mix, to: Double(OUTPUT_PEAK) * 0.9).map(Float.init)
+}
+
 // MARK: - Self-test
 
 private func check(_ s: [Float], _ label: String) {
@@ -203,8 +221,13 @@ func runSelfTest() -> Never {
     precondition((0...127).allSatisfy { (0..<VARIANTS_PER_CLASS).contains(variant(for: $0)) })
     precondition(Set((0...50).map(variant(for:))).count > 4, "key voices should vary")
     precondition(keyClass(for: 49) == .space && keyClass(for: 36) == .enter && keyClass(for: 0) == .normal)
+    check(synthesizeJingle(), "moment jingle")
     runGestureSelfTest()
     runTrickValidationSelfTest()
-    print("selftest ok: \(RECIPES.count) keyboard + \(MOUSE_RECIPES.count) mouse profiles, gestures")
+    runRealismSelfTest()
+    runPackSelfTest()
+    runMomentSelfTest()
+    runDeckSelfTest()
+    print("selftest ok: \(RECIPES.count) keyboard + \(MOUSE_RECIPES.count) mouse profiles, gestures, packs, moments, deck, stereo")
     exit(0)
 }

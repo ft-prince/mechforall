@@ -27,18 +27,38 @@ final class Settings {
         get { d.object(forKey: "pitchWobble") as? Double ?? 0.04 }
         set { if newValue.isFinite { d.set(min(max(newValue, PITCH_WOBBLE_RANGE.lowerBound), PITCH_WOBBLE_RANGE.upperBound), forKey: "pitchWobble") } }
     }
-    var keyboardProfile: Recipe { // falls back to the v0.1 "profile" key
-        let id = d.string(forKey: "keyboardProfile") ?? d.string(forKey: "profile")
-        return RECIPES.first { $0.id == id } ?? RECIPES[0]
+    /// May be a built-in recipe id or "custom.<slug>"; callers resolve packs. Falls back to the v0.1 "profile" key.
+    var keyboardProfileId: String { d.string(forKey: "keyboardProfile") ?? d.string(forKey: "profile") ?? RECIPES[0].id }
+    var mouseProfileId: String { d.string(forKey: "mouseProfile") ?? MOUSE_RECIPES[0].id }
+    var keyboardProfile: Recipe { RECIPES.first { $0.id == keyboardProfileId } ?? RECIPES[0] }
+    var mouseProfile: Recipe { MOUSE_RECIPES.first { $0.id == mouseProfileId } ?? MOUSE_RECIPES[0] }
+    func setKeyboardProfile(_ id: String, custom: Set<String> = []) {
+        if RECIPES.contains(where: { $0.id == id }) || custom.contains(id) { d.set(id, forKey: "keyboardProfile") }
     }
-    var mouseProfile: Recipe {
-        MOUSE_RECIPES.first { $0.id == d.string(forKey: "mouseProfile") } ?? MOUSE_RECIPES[0]
+    func setMouseProfile(_ id: String, custom: Set<String> = []) {
+        if MOUSE_RECIPES.contains(where: { $0.id == id }) || custom.contains(id) { d.set(id, forKey: "mouseProfile") }
     }
-    func setKeyboardProfile(_ id: String) {
-        if RECIPES.contains(where: { $0.id == id }) { d.set(id, forKey: "keyboardProfile") }
+
+    var room: Double {
+        get { d.object(forKey: "room") as? Double ?? 0.25 }
+        set { if newValue.isFinite { d.set(min(max(newValue, 0), 1), forKey: "room") } }
     }
-    func setMouseProfile(_ id: String) {
-        if MOUSE_RECIPES.contains(where: { $0.id == id }) { d.set(id, forKey: "mouseProfile") }
+    var deckEnabled: Bool {
+        get { d.object(forKey: "deckEnabled") as? Bool ?? true }
+        set { d.set(newValue, forKey: "deckEnabled") }
+    }
+    /// Seeded with ⌘C/⌘V/⌘Z/⌘S once; after that the user owns the list (deleting a default sticks).
+    var moments: [Moment] {
+        get {
+            guard d.bool(forKey: "momentsSeeded") else { return DEFAULT_MOMENTS }
+            return d.data(forKey: "moments").flatMap { try? JSONDecoder().decode([Moment].self, from: $0) } ?? []
+        }
+        set {
+            do {
+                d.set(try JSONEncoder().encode(newValue), forKey: "moments")
+                d.set(true, forKey: "momentsSeeded")
+            } catch { NSLog("MechForAll: couldn't save moments: \(error)") }
+        }
     }
 
     var tricksEnabled: Bool {
@@ -47,7 +67,10 @@ final class Settings {
     }
     /// One trick per trigger+gesture. Stored as JSON; unreadable data means "no tricks", never a crash.
     var tricks: [Trick] {
-        get { d.data(forKey: "tricks").flatMap { try? JSONDecoder().decode([Trick].self, from: $0) } ?? [] }
+        get {
+            let stored = d.data(forKey: "tricks").flatMap { try? JSONDecoder().decode([Trick].self, from: $0) } ?? []
+            return stored.filter { t in TRICK_TRIGGERS.contains { $0.id == t.trigger && $0.gestures.contains(t.gesture) } } // e.g. old fn+hold
+        }
         set {
             do { d.set(try JSONEncoder().encode(newValue), forKey: "tricks") } catch { NSLog("MechForAll: couldn't save tricks: \(error)") }
         }

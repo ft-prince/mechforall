@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mech for all: every keyboard deserves a little thock</title>
+  <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/app-icon.png">
+  <meta property="og:title" content="mech for all">
+  <meta property="og:description" content="Mechanical keyboard and mouse sounds for any keyboard. 20 synthesized voices, tricks, and a meme deck.">
+  <meta property="og:image" content="img/app-icon.png">
+  <meta name="theme-color" content="#1d4a42">
+  <meta name="description" content="Mechanical keyboard and mouse sounds for any keyboard, any brand, in every app. 16 synthesized switches, wheel ticks, tricks and a meme deck. macOS, free.">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/hero.css">
+  <link rel="stylesheet" href="css/sections.css">
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="belt" aria-hidden="true"><div class="belt-track" id="belt"></div></div>
+
+  <div class="page" id="page">
+    <header class="top wrap">
+      <p class="slip mono">MFA-001 <i>/</i> landing sheet<span class="wide-only"> <i>/</i> rev 26.11</span></p>
+      <nav class="nav" aria-label="Sections">
+        <a href="#box">what's in the box</a>
+        <a href="#deck">meme deck</a>
+        <a href="#how">how it works</a>
+        <a href="#faq">faq</a>
+      </nav>
+      <a class="pill-dl" href="https://github.com/ft-prince/mechforall">get it</a>
+    </header>
+
+    <!-- ===== HERO: the keyboard is the page ===== -->
+    <section class="hero wrap" aria-labelledby="title">
+      <div class="hero-title">
+        <h1 id="title" class="riso" aria-label="mech for all"><span class="word" data-text="mech">mech</span><span class="for">for</span><span class="word" data-text="all">all</span></h1>
+        <p class="tagline hand">every keyboard deserves a little <span class="scribble">thock</span>.</p>
+      </div>
+
+      <div class="hero-side">
+        <p class="lede">Your keyboard, any brand, starts sounding like a real mechanical board, in every app. Clicks and wheel ticks too. <b>All 20 sounds are synthesized</b>, so no sample packs are needed.</p>
+        <div class="cta">
+          <a class="btn-dl" href="https://github.com/ft-prince/mechforall">download for macOS</a>
+          <p class="mono fine">macOS 13+ · free · windows &amp; linux next</p>
+        </div>
+      </div>
+
+      <span class="sticker stk-burst" aria-hidden="true"><svg viewBox="0 0 120 120"><polygon points="60,2 71,32 103,17 89,48 118,60 89,72 103,103 71,88 60,118 49,88 17,103 31,72 2,60 31,48 17,17 49,32"/></svg><b>20<br>voices</b></span>
+      <span class="sticker stk-stamp" aria-hidden="true">0 samples<br><small>all synth</small></span>
+      <span class="sticker stk-tape" aria-hidden="true">any brand ✓</span>
+
+      <div class="desk-wrap">
+      <div class="desk" id="desk">
+        <span class="desk-tab mono">fig. 1 · <span class="wide-only">try it. type anywhere on this page.</span><span class="narrow-only">tap the keys.</span></span>
+
+        <div class="hud" aria-live="off">
+          <p class="combo" id="combo"><b id="combo-n">x0</b> <span>combo!</span></p>
+          <div class="meter">
+            <svg viewBox="0 0 100 58" aria-hidden="true">
+              <path class="meter-arc" d="M8 52 A42 42 0 0 1 92 52"/>
+              <path class="meter-hot" d="M74 22 A42 42 0 0 1 92 52"/>
+              <line class="meter-needle" id="needle" x1="50" y1="52" x2="50" y2="16"/>
+              <circle cx="50" cy="52" r="4.5"/>
+            </svg>
+            <p class="mono"><b id="wpm">0</b> wpm</p>
+          </div>
+          <p class="keys mono"><b id="keys">0</b> keys</p>
+        </div>
+
+
+        <div class="rig">
+          <div class="keyboard" id="keyboard"></div>
+          <svg class="mouse" id="mouse" viewBox="0 0 70 110" role="img" aria-label="Mouse: click it">
+            <path class="cable" d="M35 4 C 35 -12, 52 -10, 56 -24"/>
+            <path class="mouse-body" d="M35 4 C 60 4, 66 30, 66 60 C 66 92, 52 106, 35 106 C 18 106, 4 92, 4 60 C 4 30, 10 4, 35 4 Z"/>
+            <path class="mouse-btn" data-button="left" d="M35 4 C 12 4, 4 28, 4 46 L 35 46 Z"/>
+            <path class="mouse-btn" data-button="right" d="M35 4 C 58 4, 66 28, 66 46 L 35 46 Z"/>
+            <rect class="mouse-btn" data-button="middle" x="30" y="14" width="10" height="20" rx="5"/>
+          </svg>
+          <div class="voices" id="voices" role="group" aria-label="Pick a switch"></div>
+        </div>
+
+        <button class="gate" id="gate" type="button"><span class="gate-tape" aria-hidden="true"></span>tap or type to turn sound on<i aria-hidden="true">&nbsp;🔈</i></button>
+        <div class="pops" id="pops" aria-hidden="true"></div>
+      </div>
+      <div class="buddy">
+          <p class="bubble" id="bubble">psst. I'm Clacky. go on, type something.</p>
+          <svg class="mascot" id="mascot" viewBox="0 0 100 100" role="img" aria-label="Clacky, the keycap mascot">
+            <ellipse class="m-shadow" cx="50" cy="94" rx="30" ry="4"/>
+            <g class="m-body">
+              <rect class="m-foot" x="27" y="82" width="14" height="10" rx="5"/>
+              <rect class="m-foot" x="59" y="82" width="14" height="10" rx="5"/>
+              <path class="m-cap" d="M16 36 Q16 26 27 25 L73 25 Q84 26 84 36 L88 78 Q88 88 78 88 L22 88 Q12 88 12 78 Z"/>
+              <rect class="m-top" x="23" y="18" width="54" height="50" rx="12"/>
+              <g class="m-eyes">
+                <g class="m-open"><g class="m-pupils"><ellipse cx="40" cy="41" rx="4.6" ry="6.2"/><ellipse cx="60" cy="41" rx="4.6" ry="6.2"/><circle class="m-glint" cx="38.4" cy="38.6" r="1.7"/><circle class="m-glint" cx="58.4" cy="38.6" r="1.7"/></g></g>
+                <g class="m-dizzy"><path d="M35 37 L43 42 L35 47"/><path d="M65 37 L57 42 L65 47"/></g>
+              </g>
+              <ellipse class="m-blush" cx="31" cy="52" rx="5.5" ry="3.2"/>
+              <ellipse class="m-blush" cx="69" cy="52" rx="5.5" ry="3.2"/>
+              <path class="m-smile" d="M45 53 Q50 58 55 53"/>
+              <g class="m-ooh"><ellipse cx="50" cy="55" rx="4.4" ry="5.2"/><ellipse class="m-tongue" cx="50" cy="58" rx="2.6" ry="1.6"/></g>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <div class="hazard" aria-hidden="true"><div class="hazard-text">caution · loud typing ahead · caution · loud typing ahead · caution · loud typing ahead · caution · loud typing ahead ·</div></div>
+
+    <!-- ===== STICKER SHEET ===== -->
+    <section class="box wrap" id="box" aria-labelledby="box-title">
+      <header class="sec-head">
+        <h2 id="box-title">what's in the box</h2>
+        <p class="mono label slip-label">sheet 02 · stickers. peel one.</p>
+      </header>
+      <ul class="stickers">
+        <li class="st st-a" style="--r:-3deg;--c:var(--mint-soft)"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="12" width="34" height="27" rx="7"/><rect x="13" y="8" width="22" height="22" rx="5"/></svg><h3>16 keyboard voices</h3><p>Creamy thock, marble, topre, buckling spring, a typewriter that dings on return… and a toy xylophone.</p></li>
+        <li class="st st-b" style="--r:2.5deg;--c:var(--lilac)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 C38 4 41 18 41 28 C41 40 33 45 24 45 C15 45 7 40 7 28 C7 18 10 4 24 4 Z"/><path d="M24 4 V20 M7 20 H41"/><rect x="21" y="9" width="6" height="9" rx="3"/></svg><h3>4 mouse voices + wheel ticks</h3><p>Left, right and middle all click. Notched wheels tick; trackpads stay silent, like real ones.</p></li>
+        <li class="st st-c" style="--r:-1.5deg;--c:var(--butter)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 30 C10 14 14 14 18 30 S26 46 30 30 S40 14 44 30"/></svg><h3>sounds like it's on your desk</h3><p>Pitch wobble, stereo by key position, and a little room around every press, so no two keystrokes repeat exactly.</p></li>
+        <li class="st st-d" style="--r:3deg;--c:var(--sky)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 6 A18 18 0 1 0 42 32 A14 14 0 0 1 30 6 Z"/></svg><h3>quiet apps</h3><p>Zoom call? Game? Pick the apps that stay silent. One tap from the menu bar.</p></li>
+        <li class="st st-e" style="--r:-2deg;--c:var(--pink)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14 H20 L24 19 H42 V40 H6 Z"/><path d="M18 30 h12 M24 24 v12"/></svg><h3>your own sound packs</h3><p>Drop in .wav, .mp3, .m4a or .flac files, or a whole Mechvibes-style pack folder.</p></li>
+        <li class="st st-f" style="--r:1.5deg;--c:var(--mint-soft)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40 L32 16"/><path d="M34 6 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2 z"/></svg><h3>tricks</h3><p>Click, double-click or long-press a mouse button or a right-side modifier to fire Mission Control, media keys, any shortcut or app.</p></li>
+        <li class="st st-g" style="--r:-3.5deg;--c:var(--butter)"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="26" height="34" rx="4"/><rect x="8" y="10" width="26" height="34" rx="4"/></svg><h3>meme deck</h3><p>Hit ⌘C and get a ba-dum-tss with a card sliding in from the right. Use your own sounds and captions.</p></li>
+        <li class="st st-h" style="--r:2deg;--c:var(--paper-2)"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="22" width="28" height="20" rx="4"/><path d="M16 22 V15 a8 8 0 0 1 16 0 V22"/></svg><h3>hears which key. never what you type.</h3><p>It only sees key codes and button numbers, never text. No network, no analytics, nothing leaves your Mac.</p></li>
+      </ul>
+    </section>
+
+    <!-- ===== MEME DECK ===== -->
+    <section class="deck-sec wrap" id="deck" aria-labelledby="deck-title">
+      <div class="deck-copy">
+        <h2 id="deck-title">⌘C? <span class="riso-sm">ba-dum-tss.</span></h2>
+        <p class="mono label slip-label">sheet 03 · the meme deck</p>
+        <p>Pin a sound and a card to any shortcut. Copy, paste, save, undo… Your Mac does its job, and a little card slides in from the right edge with your caption.</p>
+        <p class="hand note">psst, try it on this page ↘</p>
+      </div>
+      <div class="copy-me">
+        <p class="mono label">fig. 3 · select this, then ⌘C (or ctrl+C)</p>
+        <blockquote id="copy-target">"I don't always copy code from the internet, but when I do, it goes ba-dum-tss."</blockquote>
+        <button class="btn-ghost" id="fake-copy" type="button">or just press this ⌘C key</button>
+      </div>
+    </section>
+
+    <!-- ===== HOW IT WORKS ===== -->
+    <section class="how wrap" id="how" aria-labelledby="how-title">
+      <div class="sheet">
+        <i class="crop tl" aria-hidden="true"></i><i class="crop tr" aria-hidden="true"></i><i class="crop bl" aria-hidden="true"></i><i class="crop br" aria-hidden="true"></i>
+        <header class="sheet-head">
+          <h2 id="how-title">how it works</h2>
+          <table class="title-block mono" aria-label="Drawing details">
+            <tr><th>dwg</th><td>MFA-002</td><th>scale</th><td>1 : 1</td></tr>
+            <tr><th>drawn</th><td>P. SAIYAD</td><th>status</th><td class="red">● honest</td></tr>
+          </table>
+        </header>
+        <ol class="figs">
+          <li class="fig">
+            <svg viewBox="0 0 160 100" aria-hidden="true"><rect x="40" y="30" width="80" height="54" rx="10"/><rect x="52" y="20" width="56" height="44" rx="8"/><path class="red" d="M80 4 v10 M74 10 l6 6 6 -6"/></svg>
+            <p class="mono fig-n">fig. a · the tap</p>
+            <p>A <b>listen-only</b> event tap sees which key or button went down: a number like <code>49</code>, never letters or text.</p>
+            <p class="hand red">needs Input Monitoring</p>
+          </li>
+          <li class="fig">
+            <svg viewBox="0 0 160 100" aria-hidden="true"><path d="M6 60 C20 20 30 90 44 50 S70 10 80 50 S104 90 116 50 S140 20 154 50"/><path class="red" d="M10 80 H150" stroke-dasharray="4 5"/></svg>
+            <p class="mono fig-n">fig. b · the synth</p>
+            <p>Filtered noise bursts plus a couple of decaying tones make one keystroke. Each key gets its own voice, rendered once and then cached.</p>
+            <p class="hand red">~1 ms the first time, then free</p>
+          </li>
+          <li class="fig">
+            <svg viewBox="0 0 160 100" aria-hidden="true"><path d="M30 38 H52 L78 16 V84 L52 62 H30 Z"/><path d="M96 34 C106 44 106 56 96 66 M108 24 C124 40 124 60 108 76"/></svg>
+            <p class="mono fig-n">fig. c · your speakers</p>
+            <p>A small voice pool plays it with a random wobble and pan. It follows you when AirPods connect.</p>
+            <p class="hand red">~10 ms. fine for games.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ===== COMPARE ===== -->
+    <section class="compare wrap" aria-labelledby="cmp-title">
+      <header class="sec-head">
+        <h2 id="cmp-title">the fine print</h2>
+        <p class="mono label slip-label">sheet 04 · label slips</p>
+      </header>
+      <table class="slips">
+        <thead><tr><th scope="col">feature</th><th scope="col">mech for all</th><th scope="col">keyboard-sound apps, typically</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">works with any keyboard brand</th><td>yes</td><td>yes</td></tr>
+          <tr><th scope="row">mouse clicks + wheel ticks</th><td>yes, 4 voices</td><td>often keys only</td></tr>
+          <tr><th scope="row">where sounds come from</th><td>synthesized, plus your packs</td><td>recorded sample packs</td></tr>
+          <tr><th scope="row">every press sounds a bit different</th><td>yes, adjustable wobble</td><td>varies</td></tr>
+          <tr><th scope="row">mute in chosen apps</th><td>yes</td><td>varies</td></tr>
+          <tr><th scope="row">button &amp; key tricks</th><td>yes</td><td>rarely</td></tr>
+          <tr><th scope="row">meme deck</th><td>yes, sorry</td><td>no</td></tr>
+          <tr><th scope="row">network access</th><td>none</td><td>varies</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ===== FAQ ===== -->
+    <section class="faq wrap" id="faq" aria-labelledby="faq-title">
+      <header class="sec-head">
+        <h2 id="faq-title">questions</h2>
+        <p class="mono label slip-label">sheet 05 · sticky notes</p>
+      </header>
+      <div class="notes">
+        <details class="note" style="--c:var(--butter);--r:-1.5deg"><summary>why does it need Input Monitoring?</summary><p>That's macOS's switch for "may this app notice key presses outside its own window". Without it, the app only hears keys while it's in front. It still only sees key codes, never what you type.</p></details>
+        <details class="note" style="--c:var(--pink);--r:1deg"><summary>and Accessibility?</summary><p>Only for tricks and the meme deck. Running a shortcut for you or swallowing a remapped click needs it. Sounds alone don't.</p></details>
+        <details class="note" style="--c:var(--sky);--r:-0.5deg"><summary>will it lag my games?</summary><p>No. The tap is listen-only, so your input is never delayed. Sounds play about 10 ms after the press. Add your game to quiet apps if you want silence.</p></details>
+        <details class="note" style="--c:var(--mint-soft);--r:1.5deg"><summary>battery and CPU?</summary><p>It sleeps between keystrokes. Every sound is rendered once and cached, so a press is mostly just "play this tiny buffer".</p></details>
+        <details class="note" style="--c:var(--lilac);--r:-1deg"><summary>any keyboard? even the laptop one?</summary><p>Anything macOS sees as a keyboard or mouse: built-in, USB, Bluetooth, the $9 one from the drawer. The brand doesn't matter.</p></details>
+        <details class="note" style="--c:var(--butter);--r:0.5deg"><summary>windows? linux?</summary><p>Next on the list. The UI is plain HTML, so only the native shell needs porting.</p></details>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <div class="foot-band" aria-hidden="true"></div>
+      <div class="wrap foot-inner">
+        <p class="foot-big">type loud.</p>
+        <p class="hand">made at the desk of <a href="https://ftprince.in">ftprince.in</a></p>
+        <p class="mono fine">no sounds were sampled in the making of this app.</p>
+      </div>
+    </footer>
+  </div>
+
+  <div class="meme-deck" id="meme-deck" aria-live="polite"></div>
+
+  <script src="js/synth.js"></script>
+  <script src="js/desk.js"></script>
+  <script src="js/page.js"></script>
+</body>
+</html>

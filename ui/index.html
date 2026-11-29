@@ -6,6 +6,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="parts.css">
   <link rel="stylesheet" href="tricks.css">
+  <link rel="stylesheet" href="deck.css">
 </head>
 <body>
   <!-- ticker band doubles as the window's drag strip; traffic lights sit on it -->
@@ -58,6 +59,7 @@
           </svg>
         </div>
 
+        <div class="stage">
         <div class="rig">
           <div class="keyboard" id="keyboard"></div>
           <svg class="mouse" id="mouse" viewBox="0 0 70 110" role="img" aria-label="Your mouse">
@@ -74,8 +76,11 @@
           </svg>
         </div>
 
+        <button class="zoom-out" id="zoom-out" type="button">← zoom out</button>
         <p class="trick-hint hand">click a lilac button to teach it a trick ✦</p>
         <p class="any-board hand">fits any board: keychron, logitech, the laptop one, that $9 one…</p>
+        </div>
+        <div class="combo" id="combo" aria-hidden="true"></div>
         <div class="pops" id="pops" aria-hidden="true"></div>
 
         <div class="permission" id="permission" hidden>
@@ -102,6 +107,7 @@
      <div class="folder-tabs" role="tablist" aria-label="Mode">
       <button role="tab" type="button" data-mode="sounds" aria-selected="true">sounds</button>
       <button role="tab" type="button" data-mode="tricks" aria-selected="false">tricks <span aria-hidden="true">✦</span></button>
+      <button role="tab" type="button" data-mode="deck" aria-selected="false">meme deck <span aria-hidden="true">♥</span></button>
      </div>
      <div class="shop" aria-label="Sound shop" id="sound-pane">
       <div class="shop-head">
@@ -132,6 +138,16 @@
         <div class="picker" id="picker"></div>
       </div>
      </div>
+
+     <div class="shop deck-pane" id="deck-pane" aria-label="Meme deck" hidden>
+      <div class="shop-head">
+        <h2>meme deck</h2>
+        <label class="switch-label"><span>on</span><span class="switch"><input type="checkbox" id="deck-on" role="switch" checked aria-label="Meme deck on"><i aria-hidden="true"></i></span></label>
+      </div>
+      <p class="deck-intro hand">press a shortcut anywhere → your sound plays + a card slides in from the right edge of your screen.</p>
+      <ul class="moments" id="moments"></ul>
+      <button class="add-moment" id="add-moment" type="button">+ new moment</button>
+     </div>
     </aside>
 
     <footer class="mixer">
@@ -151,6 +167,11 @@
         <input type="range" id="pw" min="0" max="0.2" step="0.005" value="0.04" style="--fill: var(--mint)">
         <span class="ends hand" aria-hidden="true"><i>robot</i><i>a bit tipsy</i></span>
       </label>
+      <label class="knob">
+        <span class="fig">room <output id="rm-out">25</output></span>
+        <input type="range" id="rm" min="0" max="1" step="0.01" value="0.25" style="--fill: var(--lilac)">
+        <span class="ends hand" aria-hidden="true"><i>dry booth</i><i>big room</i></span>
+      </label>
       <button class="chunky quiet-btn" id="open-quiet" type="button">quiet apps <b id="quiet-n">0</b></button>
     </footer>
   </div>
@@ -162,12 +183,16 @@
     <form method="dialog"><button class="chunky">done</button></form>
   </dialog>
 
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="mini-deck" id="mini-deck" aria-hidden="true"></div>
+
   <p class="signature hand">made at the desk of <a href="https://ftprince.in" id="portfolio" target="_blank" rel="noopener">ftprince.in</a></p>
 
   <script src="data.js"></script>
   <script src="effects.js"></script>
   <script src="mascot.js"></script>
   <script src="tricks.js"></script>
+  <script src="deck.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

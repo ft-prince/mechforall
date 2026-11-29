@@ -19,7 +19,7 @@
 }
 .folder-tabs button:hover { transform: translateY(0); }
 .folder-tabs button[aria-selected="true"] { background: var(--cream); color: var(--ink); transform: none; padding-bottom: 8px; }
-.folder-tabs button[data-mode="tricks"] span { color: var(--tomato); }
+.folder-tabs button span { color: var(--tomato); }
 .shop[hidden] { display: none; }
 
 .switch-label { display: inline-flex; align-items: center; gap: 6px; font-family: var(--tech); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
@@ -126,3 +126,51 @@
 .desk.is-tricks .any-board { visibility: hidden; }
 @keyframes wiggle { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 @keyframes picked { 0% { transform: scale(1); } 35% { transform: scale(1.35) rotate(-8deg); } 100% { transform: scale(1); } }
+
+/* ---------- camera zoom ---------- */
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 18px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.rig { transform-origin: 0 0; transition: transform 0.62s cubic-bezier(0.65, 0, 0.2, 1); will-change: transform; }
+.desk.is-zoomed .rig { transition-duration: 0.72s; transition-timing-function: cubic-bezier(0.7, 0, 0.15, 1.05); }
+.desk::after { /* vignette that tightens while zoomed */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 46%, transparent 38%, rgba(4, 18, 15, 0.55));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.desk.is-zoomed::after { opacity: 1; }
+.zoom-out {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 4;
+  padding: 5px 14px 6px;
+  border: var(--line);
+  border-radius: 999px;
+  background: var(--butter);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  translate: -50% 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: translate 0.4s var(--spring), opacity 0.25s;
+}
+.desk.is-zoomed .zoom-out { translate: -50% 0; opacity: 1; pointer-events: auto; transition-delay: 0.35s; }
+.desk.is-zoomed .trick-hint { opacity: 0; }
+.tab-label, .buddy { z-index: 3; }
