@@ -41,13 +41,17 @@
   --line: 2.5px solid var(--ink);
   --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
   --out: cubic-bezier(0.2, 0.8, 0.25, 1);
+
+  /* side gutter: tighter on phones, never under the notch in landscape */
+  --gutter: max(clamp(16px, 4vw, 24px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --tap: 44px;
 }
 
 @property --mis-x { syntax: '<length>'; inherits: true; initial-value: 5px; }
 @property --mis-y { syntax: '<length>'; inherits: true; initial-value: 4px; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body {
   font: 400 var(--t-body) / 1.5 var(--ui);
   color: var(--ink);
@@ -60,10 +64,13 @@ body {
 }
 a { color: inherit; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button, a, summary { touch-action: manipulation; } /* no double-tap zoom, no 300 ms wait */
 :focus-visible { outline: 2.5px dashed var(--tomato); outline-offset: 3px; }
 code { font-family: var(--tech); font-size: 0.9em; padding: 0 4px; border-radius: 4px; background: var(--paper-2); }
 
-.wrap { width: min(1320px, 100% - 48px); margin-inline: auto; }
+.wrap { width: min(1320px, 100% - 2 * var(--gutter)); margin-inline: auto; }
+/* tilted tape and stickers poke past the edges; clip them here so phones never get a sideways scroll */
+.page { overflow-x: clip; }
 .mono { font-family: var(--tech); font-size: var(--t-mono); letter-spacing: 0.14em; text-transform: uppercase; }
 .hand { font-family: var(--hand); }
 .fine { font-size: 11px; color: var(--ink-soft); }
@@ -82,7 +89,7 @@ code { font-family: var(--tech); font-size: 0.9em; padding: 0 4px; border-radius
 
 /* ---------- conveyor belt: moves only when you type ---------- */
 
-.belt { height: 34px; overflow: hidden; background: var(--mint); border-bottom: var(--line); }
+.belt { height: calc(34px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); overflow: hidden; background: var(--mint); border-bottom: var(--line); }
 .belt-track {
   display: flex;
   width: max-content;
@@ -101,8 +108,8 @@ code { font-family: var(--tech); font-size: 0.9em; padding: 0 4px; border-radius
 .slip { padding: 5px 10px; border: 1.5px solid var(--red-ink); color: var(--red-ink); background: var(--cream); rotate: -1deg; }
 .slip i { font-style: normal; opacity: 0.5; }
 .nav { display: flex; gap: 22px; margin-left: auto; font-weight: 500; font-size: 15px; }
-.nav a { text-decoration: none; background: linear-gradient(var(--butter), var(--butter)) 0 85% / 0 40% no-repeat; transition: background-size 0.3s var(--out); }
-.nav a:hover { background-size: 100% 40%; }
+.nav a { white-space: nowrap; text-decoration: none; background: linear-gradient(var(--butter), var(--butter)) 0 85% / 0 40% no-repeat; transition: background-size 0.3s var(--out); }
+@media (hover: hover) { .nav a:hover { background-size: 100% 40%; } }
 
 .pill-dl, .btn-dl, .btn-ghost {
   display: inline-block;
@@ -117,7 +124,9 @@ code { font-family: var(--tech); font-size: 0.9em; padding: 0 4px; border-radius
 .narrow-only { display: none; }
 .btn-dl { padding: 15px 26px 16px; background: var(--red-ink); color: var(--cream); font-size: 19px; letter-spacing: 0.01em; }
 .btn-ghost { padding: 10px 18px; background: var(--cream); font-size: 15px; }
-.pill-dl:hover, .btn-dl:hover, .btn-ghost:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
+@media (hover: hover) {
+  .pill-dl:hover, .btn-dl:hover, .btn-ghost:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
+}
 .pill-dl:active, .btn-dl:active, .btn-ghost:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
 
 /* ---------- riso type: two inks, slightly off-register ---------- */
@@ -155,18 +164,32 @@ code { font-family: var(--tech); font-size: 0.9em; padding: 0 4px; border-radius
   letter-spacing: -0.025em;
 }
 
-/* scroll reveal: children rise in with a stagger */
+/* scroll reveal: each child rises in as it reaches the viewport; children arriving together stagger */
 .reveal > * { opacity: 0; transform: translateY(28px) rotate(var(--r, 0deg)); transition: opacity 0.6s var(--out), transform 0.75s var(--spring); transition-delay: calc(var(--i, 0) * 70ms); }
-.reveal.in > * { opacity: 1; transform: rotate(var(--r, 0deg)); }
+.reveal > .in { opacity: 1; transform: rotate(var(--r, 0deg)); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01s !important; scroll-behavior: auto !important; }
   .reveal > * { opacity: 1; transform: rotate(var(--r, 0deg)); }
 }
-@media (max-width: 760px) {
+@media (max-width: 1060px) {
+  .top { gap: 18px; }
+  .nav { gap: 16px; }
+  .wide-only { display: none; }
+}
+@media (max-width: 860px) {
   .nav { display: none; }
   .top { justify-content: space-between; }
   .pill-dl { margin-left: auto; }
-  .wide-only { display: none; }
+}
+@media (max-width: 760px) {
   .narrow-only { display: inline; }
+}
+@media (max-width: 599px) {
+  .top { padding-top: 14px; gap: 12px; }
+  .slip { padding: 5px 8px; font-size: 11px; letter-spacing: 0.1em; }
+  .sec-head { margin-bottom: 32px; }
+}
+@media (max-width: 359px) {
+  .slip { letter-spacing: 0.04em; }
 }

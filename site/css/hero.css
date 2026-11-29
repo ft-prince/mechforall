@@ -103,11 +103,14 @@
   background: var(--butter);
 }
 .desk-wrap { grid-area: desk; position: relative; }
-.rig { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.desk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* the rig is a size container so keycaps can be sized from the space actually available (cqi) */
+.rig { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; container-type: inline-size; }
 .rig > * { min-width: 0; }
 
 .keyboard {
   flex: none;
+  touch-action: pan-y; /* vertical swipes scroll the page, sideways ones glide across keys */
   padding: 10px;
   border: var(--line);
   border-radius: 18px;
@@ -159,7 +162,8 @@
 }
 .voice b { display: block; font-size: 15px; font-weight: 600; line-height: 1.15; }
 .voice span { font: 400 11px var(--tech); letter-spacing: 0.06em; }
-.voice:hover { transform: translate(-2px, -2px) rotate(-1.5deg); box-shadow: 4px 4px 0 var(--ink); }
+@media (hover: hover) { .voice:hover { transform: translate(-2px, -2px) rotate(-1.5deg); box-shadow: 4px 4px 0 var(--ink); } }
+.voice:active { transform: translate(1px, 1px) rotate(-1deg); box-shadow: 1px 1px 0 var(--ink); transition-duration: 0.05s; }
 .voice[aria-pressed="true"] { box-shadow: 4px 4px 0 var(--tomato), 4px 4px 0 2px var(--ink); transform: rotate(-2deg); }
 
 /* ---------- HUD ---------- */
@@ -241,7 +245,7 @@
   transition: transform 0.2s var(--spring), opacity 0.3s, scale 0.35s var(--spring);
 }
 .gate i { font-style: normal; }
-.gate:hover { transform: rotate(1.5deg) scale(1.04); }
+@media (hover: hover) { .gate:hover { transform: rotate(1.5deg) scale(1.04); } }
 .gate-tape { position: absolute; top: -14px; left: 50%; width: 90px; height: 26px; translate: -50% 0; rotate: 4deg; background: rgba(246, 184, 200, 0.85); border: 2px solid var(--ink); }
 .desk.on .gate { opacity: 0; scale: 0.4; pointer-events: none; }
 
@@ -258,28 +262,41 @@
   .stk-stamp { left: auto; right: 34%; top: 250px; }
   .stk-burst { right: 36%; }
 }
+
+/* tablets + foldables: one column; keyboard and mouse share a row, switches below */
 @media (max-width: 1060px) {
-  .hero { grid-template-columns: 1fr; grid-template-areas: "title" "side" "desk"; }
-  .hero { grid-template-areas: "title" "desk" "side"; }
+  .hero { grid-template-columns: 1fr; grid-template-areas: "title" "desk" "side"; }
   .stk-burst { top: 0; right: 4%; }
   .stk-stamp, .stk-tape { display: none; }
-  .hud { left: 36px; }
+  .desk { --u: min(42px, (100cqi - 25px - 72px - 20px) / 15); padding-inline: 24px; }
+  .hud { left: 24px; right: 24px; }
   .buddy { left: auto; right: 30px; }
-  .rig { flex-wrap: wrap; justify-content: center; }
-  .voices { grid-template-columns: repeat(4, minmax(118px, 1fr)); }
+  .rig { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: end; gap: 22px 20px; }
+  .mouse { width: 72px; height: 112px; }
+  .voices { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
 }
+
 @media (max-width: 760px) {
   .hero { padding-top: 28px; row-gap: 26px; }
   .hero h1 { font-size: clamp(54px, 17vw, 96px); }
   .stk-burst { display: none; }
   .desk-wrap { margin-top: 34px; }
-  .desk { --u: calc((100vw - 48px - 24px - 18px - 6px) / 15); padding: 118px 12px 16px; border-radius: 20px; box-shadow: 5px 5px 0 var(--ink); }
+  .desk { --u: calc((100cqi - 19px - 60px - 14px) / 15); padding: 112px 12px 16px; border-radius: 20px; box-shadow: 5px 5px 0 var(--ink); }
   .desk-tab { left: 16px; font-size: 11px; letter-spacing: 0.08em; }
   .keyboard { padding: 7px; border-radius: 12px; }
-  .key { margin: 1.5px; width: calc(var(--w) * var(--u) - 3px); border-width: 1.5px; border-radius: 4px; box-shadow: 0 2px 0 var(--ink); font-size: 0; padding: 0; }
-  .key.down { transform: translateY(2px); }
-  .mouse { display: none; }
-  .voices { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 128px; overflow-x: auto; width: 100%; padding: 4px 2px 8px; }
+  .key { margin: 1.5px; width: calc(var(--w) * var(--u) - 3px); border-width: 1.5px; border-radius: 5px; box-shadow: 0 2px 0 var(--ink); font-size: 11px; padding: 2px 4px; letter-spacing: 0; overflow: hidden; }
+  .key.down { transform: translateY(2px) scale(1.02, 0.94); }
+  .key.glyph { font-size: 15px; line-height: 1; padding-top: 1px; }
+  .mouse { width: 60px; height: 94px; }
+  .rig { gap: 14px; }
+  /* switches become a swipeable strip that runs out to the mat's edge */
+  .voices {
+    display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 132px; gap: 10px;
+    width: auto; margin-inline: -12px; padding: 6px 12px 10px; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity; scroll-padding-inline: 12px; scrollbar-width: none;
+  }
+  .voices::-webkit-scrollbar { display: none; }
+  .voice { scroll-snap-align: start; min-height: var(--tap); }
   .buddy { top: -66px; right: 8px; }
   .mascot { width: 78px; height: 78px; }
   .bubble { display: none; }
@@ -287,6 +304,69 @@
   .combo { font-size: 24px; }
   .meter svg { width: 60px; height: 35px; }
   .meter b, .keys b { font-size: 22px; }
-  .rig { gap: 14px; }
   .gate { font-size: 19px; padding: 14px 20px; width: max-content; max-width: 86%; }
+}
+
+/* phones: a phone-shaped board. 4 rows, 10 keys wide, full-height caps you can actually hit. */
+@media (max-width: 599px) {
+  .hero { padding-bottom: 56px; }
+  .desk { padding: 98px 8px 12px; }
+  .desk-tab { left: 14px; padding: 5px 10px 6px; }
+  .rig { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mouse { display: none; }
+  .voices { margin-inline: -8px; padding-inline: 8px; scroll-padding-inline: 8px; }
+  .buddy { top: -58px; right: 4px; }
+  .mascot { width: 66px; height: 66px; }
+  .hud { top: 38px; left: 12px; right: 12px; }
+  /* before sound is on, the tape sits over the meters, never over the keys */
+  .gate { top: 34px; translate: -50% 0; font-size: 17px; padding: 11px 16px 12px; box-shadow: 4px 4px 0 var(--ink); }
+  .gate-tape { width: 64px; height: 20px; top: -11px; }
+  .hud { transition: opacity 0.3s; }
+  .desk:not(.on) .hud { opacity: 0; } /* meters appear once sound is on and the tape is gone */
+
+  .keyboard.is-compact { --u: calc((100cqi - 15px) / 10); width: 100%; padding: 5px; border-radius: 14px; }
+  .is-compact .row { justify-content: center; }
+  .is-compact .key {
+    display: grid; place-items: center;
+    width: calc(var(--w) * var(--u) - 5px);
+    height: clamp(44px, 12.5vw, 54px);
+    margin: 2.5px;
+    padding: 0;
+    border-width: 2px;
+    border-radius: 7px;
+    box-shadow: 0 3px 0 var(--ink);
+    font: 500 clamp(14px, 4.4vw, 17px)/1 var(--tech);
+    letter-spacing: 0;
+    text-align: center;
+    color: var(--ink);
+  }
+  .is-compact .key.mod { font-size: 12px; color: var(--ink-soft); background-color: var(--paper-2); }
+  .is-compact .key.mod.glyph { font-size: 20px; }
+  .is-compact .key.mod.down { background-color: var(--butter); color: var(--ink); }
+  .is-compact .key.down { transform: translateY(3px) scale(1.06, 0.9); box-shadow: 0 0 0 var(--ink); }
+  .key-gap { flex: none; width: calc(var(--w) * var(--u)); }
+}
+
+/* landscape phones: everything has to fit one short screen. Switches go in a scrolling column beside the board. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
+  .hero { padding-top: 20px; row-gap: 20px; }
+  .desk-wrap { margin-top: 40px; }
+  .desk {
+    --u: min(42px, (100cqi - 25px - 150px - 16px) / 15, (100dvh - 150px) / 6.1);
+    padding: 64px 16px 14px;
+  }
+  .keyboard { padding: 10px; border-radius: 16px; }
+  .key { font-size: 11px; padding: 3px 5px; }
+  .key.glyph { font-size: 15px; }
+  .hud { top: 12px; right: 18px; left: 45%; }
+  .meter svg { width: 56px; height: 33px; }
+  .rig { grid-template-columns: auto 150px; justify-content: space-between; gap: 16px; }
+  .mouse { display: none; }
+  .voices {
+    grid-column: auto; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr;
+    align-self: stretch; contain: size; margin: 0; padding: 4px 6px 4px 2px;
+    overflow: hidden auto; scroll-snap-type: y proximity; overscroll-behavior: contain;
+  }
+  .buddy { top: -60px; }
+  .mascot { width: 66px; height: 66px; }
 }

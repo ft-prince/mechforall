@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>mech for all: every keyboard deserves a little thock</title>
   <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/app-icon.png">
@@ -10,10 +10,12 @@
   <meta property="og:description" content="Mechanical keyboard and mouse sounds for any keyboard. 20 synthesized voices, tricks, and a meme deck.">
   <meta property="og:image" content="img/app-icon.png">
   <meta name="theme-color" content="#1d4a42">
-  <meta name="description" content="Mechanical keyboard and mouse sounds for any keyboard, any brand, in every app. 16 synthesized switches, wheel ticks, tricks and a meme deck. macOS, free.">
+  <meta name="description" content="Mechanical keyboard and mouse sounds for any keyboard, any brand, in every app. 16 synthesized switches, wheel ticks, tricks and a meme deck. macOS and Windows, free.">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/hero.css">
   <link rel="stylesheet" href="css/sections.css">
+  <link rel="stylesheet" href="css/what.css">
+  <link rel="stylesheet" href="css/touch.css">
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
@@ -24,12 +26,13 @@
     <header class="top wrap">
       <p class="slip mono">MFA-001 <i>/</i> landing sheet<span class="wide-only"> <i>/</i> rev 26.11</span></p>
       <nav class="nav" aria-label="Sections">
+        <a href="#what">what it does</a>
         <a href="#box">what's in the box</a>
         <a href="#deck">meme deck</a>
         <a href="#how">how it works</a>
         <a href="#faq">faq</a>
       </nav>
-      <a class="pill-dl" href="https://github.com/ft-prince/mechforall">get it</a>
+      <a class="pill-dl" href="#get">get it</a>
     </header>
 
     <!-- ===== HERO: the keyboard is the page ===== -->
@@ -42,8 +45,11 @@
       <div class="hero-side">
         <p class="lede">Your keyboard, any brand, starts sounding like a real mechanical board, in every app. Clicks and wheel ticks too. <b>All 20 sounds are synthesized</b>, so no sample packs are needed.</p>
         <div class="cta">
-          <a class="btn-dl" href="https://github.com/ft-prince/mechforall">download for macOS</a>
-          <p class="mono fine">macOS 13+ · free · windows &amp; linux next</p>
+          <div class="dl-pair">
+            <a class="btn-dl" href="https://github.com/ft-prince/mechforall/releases">download for macOS</a>
+            <a class="btn-dl btn-win" href="https://github.com/ft-prince/mechforall/releases">download for Windows</a>
+          </div>
+          <p class="mono fine">macOS 13+ · Windows 10 &amp; 11 · free</p>
         </div>
       </div>
 
@@ -53,7 +59,7 @@
 
       <div class="desk-wrap">
       <div class="desk" id="desk">
-        <span class="desk-tab mono">fig. 1 · <span class="wide-only">try it. type anywhere on this page.</span><span class="narrow-only">tap the keys.</span></span>
+        <span class="desk-tab mono">fig. 1 · <span class="key-ui">try it. type anywhere on this page.</span><span class="tap-ui">tap or slide the keys.</span></span>
 
         <div class="hud" aria-live="off">
           <p class="combo" id="combo"><b id="combo-n">x0</b> <span>combo!</span></p>
@@ -82,7 +88,7 @@
           <div class="voices" id="voices" role="group" aria-label="Pick a switch"></div>
         </div>
 
-        <button class="gate" id="gate" type="button"><span class="gate-tape" aria-hidden="true"></span>tap or type to turn sound on<i aria-hidden="true">&nbsp;🔈</i></button>
+        <button class="gate" id="gate" type="button"><span class="gate-tape" aria-hidden="true"></span><span class="key-ui">tap or type to turn sound on</span><span class="tap-ui">tap here for sound</span><i aria-hidden="true">&nbsp;🔈</i></button>
         <div class="pops" id="pops" aria-hidden="true"></div>
       </div>
       <div class="buddy">
@@ -110,6 +116,51 @@
 
     <div class="hazard" aria-hidden="true"><div class="hazard-text">caution · loud typing ahead · caution · loud typing ahead · caution · loud typing ahead · caution · loud typing ahead ·</div></div>
 
+    <!-- ===== WHAT IT DOES: the short version ===== -->
+    <section class="what wrap" id="what" aria-labelledby="what-title">
+      <header class="sec-head">
+        <h2 id="what-title">what it does</h2>
+        <p class="mono label slip-label">sheet 01b · the short version</p>
+      </header>
+      <div class="what-grid">
+        <p class="what-lede">mech for all is a small app for your Mac or Windows PC. It sits in the menu bar or system tray and plays a mechanical keyboard sound every time you press a key, and a click every time you click. <b>Any keyboard, any mouse, every app.</b></p>
+
+        <figure class="reel" id="reel">
+          <span class="reel-tape" aria-hidden="true"></span>
+          <div class="reel-frame">
+            <div class="reel-ph" aria-hidden="true">
+              <span class="reel-cap">▶</span>
+              <b>demo reel</b>
+              <i class="reel-soon">lands here soon</i>
+            </div>
+            <video class="reel-video" controls muted playsinline preload="none" poster="./video/poster.jpg" aria-label="Demo: mech for all playing keyboard and mouse sounds">
+              <source src="./video/mechforall-demo-web.mp4" type="video/mp4">
+            </video>
+          </div>
+          <figcaption class="mono">fig. 0 · the app, doing its thing</figcaption>
+        </figure>
+
+        <div class="packing">
+          <p class="packing-head mono"><span>packing slip</span><span>MFA-003</span></p>
+          <ul class="what-list">
+            <li><b>20 sound voices</b><span>16 keyboard and 4 mouse, from soft thock to typewriter</span></li>
+            <li><b>any keyboard or mouse</b><span>any brand; it learns extra buttons and keys by itself</span></li>
+            <li><b>your own sound packs</b><span>drop in audio files or a Mechvibes pack</span></li>
+            <li><b>tricks</b><span>put actions on mouse buttons and modifier keys</span></li>
+            <li><b>meme deck</b><span>a sound and a card when you hit shortcuts like copy</span></li>
+            <li><b>quiet apps</b><span>stays silent in the apps you pick</span></li>
+            <li><b>stays out of the way</b><span>menu bar or tray, starts at login, mute hotkey</span></li>
+            <li><b>private</b><span>hears key codes, never text; nothing leaves your computer</span></li>
+          </ul>
+          <div class="get" id="get">
+            <a class="btn-dl" href="https://github.com/ft-prince/mechforall/releases">download for macOS</a>
+            <a class="btn-dl btn-win" href="https://github.com/ft-prince/mechforall/releases">download for Windows</a>
+            <p class="mono fine">macOS 13+ · Windows 10 &amp; 11 (x64) · free</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== STICKER SHEET ===== -->
     <section class="box wrap" id="box" aria-labelledby="box-title">
       <header class="sec-head">
@@ -120,11 +171,11 @@
         <li class="st st-a" style="--r:-3deg;--c:var(--mint-soft)"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="12" width="34" height="27" rx="7"/><rect x="13" y="8" width="22" height="22" rx="5"/></svg><h3>16 keyboard voices</h3><p>Creamy thock, marble, topre, buckling spring, a typewriter that dings on return… and a toy xylophone.</p></li>
         <li class="st st-b" style="--r:2.5deg;--c:var(--lilac)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 C38 4 41 18 41 28 C41 40 33 45 24 45 C15 45 7 40 7 28 C7 18 10 4 24 4 Z"/><path d="M24 4 V20 M7 20 H41"/><rect x="21" y="9" width="6" height="9" rx="3"/></svg><h3>4 mouse voices + wheel ticks</h3><p>Left, right and middle all click. Notched wheels tick; trackpads stay silent, like real ones.</p></li>
         <li class="st st-c" style="--r:-1.5deg;--c:var(--butter)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 30 C10 14 14 14 18 30 S26 46 30 30 S40 14 44 30"/></svg><h3>sounds like it's on your desk</h3><p>Pitch wobble, stereo by key position, and a little room around every press, so no two keystrokes repeat exactly.</p></li>
-        <li class="st st-d" style="--r:3deg;--c:var(--sky)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 6 A18 18 0 1 0 42 32 A14 14 0 0 1 30 6 Z"/></svg><h3>quiet apps</h3><p>Zoom call? Game? Pick the apps that stay silent. One tap from the menu bar.</p></li>
+        <li class="st st-d" style="--r:3deg;--c:var(--sky)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 6 A18 18 0 1 0 42 32 A14 14 0 0 1 30 6 Z"/></svg><h3>quiet apps</h3><p>Zoom call? Game? Pick the apps that stay silent. One tap from the menu bar or tray.</p></li>
         <li class="st st-e" style="--r:-2deg;--c:var(--pink)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14 H20 L24 19 H42 V40 H6 Z"/><path d="M18 30 h12 M24 24 v12"/></svg><h3>your own sound packs</h3><p>Drop in .wav, .mp3, .m4a or .flac files, or a whole Mechvibes-style pack folder.</p></li>
         <li class="st st-f" style="--r:1.5deg;--c:var(--mint-soft)"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40 L32 16"/><path d="M34 6 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2 z"/></svg><h3>tricks</h3><p>Click, double-click or long-press a mouse button or a right-side modifier to fire Mission Control, media keys, any shortcut or app.</p></li>
-        <li class="st st-g" style="--r:-3.5deg;--c:var(--butter)"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="26" height="34" rx="4"/><rect x="8" y="10" width="26" height="34" rx="4"/></svg><h3>meme deck</h3><p>Hit ⌘C and get a ba-dum-tss with a card sliding in from the right. Use your own sounds and captions.</p></li>
-        <li class="st st-h" style="--r:2deg;--c:var(--paper-2)"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="22" width="28" height="20" rx="4"/><path d="M16 22 V15 a8 8 0 0 1 16 0 V22"/></svg><h3>hears which key. never what you type.</h3><p>It only sees key codes and button numbers, never text. No network, no analytics, nothing leaves your Mac.</p></li>
+        <li class="st st-g" style="--r:-3.5deg;--c:var(--butter)"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="26" height="34" rx="4"/><rect x="8" y="10" width="26" height="34" rx="4"/></svg><h3>meme deck</h3><p>Hit ⌘C (Ctrl+C on Windows) and get a ba-dum-tss with a card sliding in from the right. Use your own sounds and captions.</p></li>
+        <li class="st st-h" style="--r:2deg;--c:var(--paper-2)"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="22" width="28" height="20" rx="4"/><path d="M16 22 V15 a8 8 0 0 1 16 0 V22"/></svg><h3>hears which key. never what you type.</h3><p>It only sees key codes and button numbers, never text. No network, no analytics, nothing leaves your computer.</p></li>
       </ul>
     </section>
 
@@ -133,13 +184,14 @@
       <div class="deck-copy">
         <h2 id="deck-title">⌘C? <span class="riso-sm">ba-dum-tss.</span></h2>
         <p class="mono label slip-label">sheet 03 · the meme deck</p>
-        <p>Pin a sound and a card to any shortcut. Copy, paste, save, undo… Your Mac does its job, and a little card slides in from the right edge with your caption.</p>
-        <p class="hand note">psst, try it on this page ↘</p>
+        <p>Pin a sound and a card to any shortcut. Copy, paste, save, undo… Your computer does its job, and a little card slides in from the right edge with your caption.</p>
+        <p class="hand note"><span class="key-ui">psst, try it on this page</span><span class="tap-ui">psst, no ⌘C on a phone? tap the key</span> <span class="arrow" aria-hidden="true"></span></p>
       </div>
       <div class="copy-me">
-        <p class="mono label">fig. 3 · select this, then ⌘C (or ctrl+C)</p>
+        <p class="mono label">fig. 3 · <span class="key-ui">select this, then ⌘C (or ctrl+C)</span><span class="tap-ui">copy this, or tap the key</span></p>
         <blockquote id="copy-target">"I don't always copy code from the internet, but when I do, it goes ba-dum-tss."</blockquote>
-        <button class="btn-ghost" id="fake-copy" type="button">or just press this ⌘C key</button>
+        <button class="btn-ghost key-ui" id="fake-copy" type="button">or just press this ⌘C key</button>
+        <button class="btn-try tap-ui" id="try-meme" type="button"><kbd aria-hidden="true">⌘C</kbd><span>try it: ba-dum-tss</span></button>
       </div>
     </section>
 
@@ -159,7 +211,7 @@
             <svg viewBox="0 0 160 100" aria-hidden="true"><rect x="40" y="30" width="80" height="54" rx="10"/><rect x="52" y="20" width="56" height="44" rx="8"/><path class="red" d="M80 4 v10 M74 10 l6 6 6 -6"/></svg>
             <p class="mono fig-n">fig. a · the tap</p>
             <p>A <b>listen-only</b> event tap sees which key or button went down: a number like <code>49</code>, never letters or text.</p>
-            <p class="hand red">needs Input Monitoring</p>
+            <p class="hand red">on macOS: needs Input Monitoring</p>
           </li>
           <li class="fig">
             <svg viewBox="0 0 160 100" aria-hidden="true"><path d="M6 60 C20 20 30 90 44 50 S70 10 80 50 S104 90 116 50 S140 20 154 50"/><path class="red" d="M10 80 H150" stroke-dasharray="4 5"/></svg>
@@ -205,12 +257,12 @@
         <p class="mono label slip-label">sheet 05 · sticky notes</p>
       </header>
       <div class="notes">
-        <details class="note" style="--c:var(--butter);--r:-1.5deg"><summary>why does it need Input Monitoring?</summary><p>That's macOS's switch for "may this app notice key presses outside its own window". Without it, the app only hears keys while it's in front. It still only sees key codes, never what you type.</p></details>
+        <details class="note" style="--c:var(--butter);--r:-1.5deg"><summary>why does the Mac app need Input Monitoring?</summary><p>That's macOS's switch for "may this app notice key presses outside its own window". Without it, the app only hears keys while it's in front. It still only sees key codes, never what you type.</p></details>
         <details class="note" style="--c:var(--pink);--r:1deg"><summary>and Accessibility?</summary><p>Only for tricks and the meme deck. Running a shortcut for you or swallowing a remapped click needs it. Sounds alone don't.</p></details>
         <details class="note" style="--c:var(--sky);--r:-0.5deg"><summary>will it lag my games?</summary><p>No. The tap is listen-only, so your input is never delayed. Sounds play about 10 ms after the press. Add your game to quiet apps if you want silence.</p></details>
         <details class="note" style="--c:var(--mint-soft);--r:1.5deg"><summary>battery and CPU?</summary><p>It sleeps between keystrokes. Every sound is rendered once and cached, so a press is mostly just "play this tiny buffer".</p></details>
-        <details class="note" style="--c:var(--lilac);--r:-1deg"><summary>any keyboard? even the laptop one?</summary><p>Anything macOS sees as a keyboard or mouse: built-in, USB, Bluetooth, the $9 one from the drawer. The brand doesn't matter.</p></details>
-        <details class="note" style="--c:var(--butter);--r:0.5deg"><summary>windows? linux?</summary><p>Next on the list. The UI is plain HTML, so only the native shell needs porting.</p></details>
+        <details class="note" style="--c:var(--lilac);--r:-1deg"><summary>any keyboard? even the laptop one?</summary><p>Anything your Mac or PC sees as a keyboard or mouse: built-in, USB, Bluetooth, the $9 one from the drawer. The brand doesn't matter.</p></details>
+        <details class="note" style="--c:var(--butter);--r:0.5deg"><summary>windows? linux?</summary><p>Windows is here: 10 and 11, no permissions to grant, and it lives in the tray. Linux is next on the list.</p></details>
       </div>
     </section>
 

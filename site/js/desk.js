@@ -15,6 +15,25 @@ const LAYOUT = [
   [['shift', 56, 2.25, 'ShiftLeft'], ...'zxcvbnm'.split('').map((c, i) => [c, [6, 7, 8, 9, 11, 45, 46][i], 1, `Key${c.toUpperCase()}`]), [',', 43, 1, 'Comma'], ['.', 47, 1, 'Period'], ['/', 44, 1, 'Slash'], ['shift', 60, 2.75, 'ShiftRight']],
   [['fn', 63, 1, ''], ['⌃', 59, 1, 'ControlLeft'], ['⌥', 58, 1, 'AltLeft'], ['⌘', 55, 1.25, 'MetaLeft'], ['', 49, 4.5, 'Space'], ['⌘', 54, 1.25, 'MetaRight'], ['⌥', 61, 1, 'AltRight'], ['←', 123, 1, 'ArrowLeft'], ['↑', 126, 1, 'ArrowUp'], ['↓', 125, 1, 'ArrowDown'], ['→', 124, 1, 'ArrowRight']],
 ]
+// Phones get a phone-shaped board: 10 keys wide, 4 rows. Same mac codes, so sounds and pan stay identical.
+const FLAT = new Map(LAYOUT.flat().map((k) => [k[3] || k[0], k]))
+const K = (dom, label, w) => { const [l, mac, ww] = FLAT.get(dom); return [label ?? l, mac, w ?? ww, dom] }
+const GAP = (w) => [null, null, w, '']
+const letters = (s) => s.split('').map((c) => K(`Key${c.toUpperCase()}`))
+const COMPACT_LAYOUT = [
+  letters('qwertyuiop'),
+  [GAP(0.5), ...letters('asdfghjkl'), GAP(0.5)],
+  [K('ShiftLeft', '⇧', 1.5), ...letters('zxcvbnm'), K('Backspace', '⌫', 1.5)],
+  [K('AltLeft', '⌥', 1.25), K('MetaLeft', '⌘', 1.25), K('Space', 'space', 5), K('Enter', 'return', 2.5)],
+]
+const COMPACT = matchMedia('(max-width: 599px)')
+// narrow full boards swap long legends for glyphs, so labels stay ≥ 11px and still fit the caps
+const NARROW = matchMedia('(max-width: 760px), (orientation: landscape) and (max-height: 500px)')
+const SHORT_LABELS = { delete: '⌫', return: '⏎', shift: '⇧', caps: '⇪', tab: '⇥' }
+const TAP_UI = matchMedia('(hover: none) and (pointer: coarse), (max-width: 599px)')
+const HAPTIC_MS = 8
+const NEAR_KEY_PX = 8 // a tap in the gutter between caps still lands on the closest one
+
 const SHOWN_VOICES = ['thock', 'clack', 'clicky', 'buckling', 'typewriter', 'bubble', 'raindrop', 'blip']
 const FAMILY_COLOR = { thocky: 'var(--mint-soft)', clacky: 'var(--butter)', clicky: 'var(--sky)', silly: 'var(--pink)' }
 const WORDS = { thocky: ['THOCK', 'tok', 'dunk'], clacky: ['CLACK!', 'tak', 'klak'], clicky: ['CLICK!', 'tik', 'klik'], silly: ['POP!', 'blip', 'boing'] }
@@ -52,34 +71,85 @@ const desk = {
 
 function buildKeyboard() {
   const board = $('#keyboard')
-  LAYOUT.forEach((row, r) => {
+  const compact = COMPACT.matches
+  const short = !compact && NARROW.matches
+  board.classList.toggle('is-compact', compact)
+  desk.els = new Map()
+  board.replaceChildren(...(compact ? COMPACT_LAYOUT : LAYOUT).map((row, r) => {
     const rowEl = document.createElement('div')
     rowEl.className = 'row'
     rowEl.style.setProperty('--row', r)
-    for (const [label, mac, w, dom] of row) {
+    for (const [label, mac, w] of row) {
+      if (mac === null) { // spacer that indents the home row
+        const gap = document.createElement('span')
+        gap.className = 'key-gap'
+        gap.style.setProperty('--w', w)
+        rowEl.append(gap)
+        continue
+      }
       const key = document.createElement('button')
       key.type = 'button'
-      key.className = 'key'
+      key.className = label.length > 1 || '⇧⌫⌥⌘'.includes(label) ? 'key mod' : 'key'
       key.tabIndex = -1
-      key.textContent = label
+      key.textContent = short ? SHORT_LABELS[label] ?? label : label
+      if ('⇧⌫⏎⇪⇥⌥⌘⌃'.includes(key.textContent) && key.textContent) key.classList.add('glyph')
       key.dataset.mac = mac
       key.style.setProperty('--w', w)
       key.setAttribute('aria-label', `play ${label || 'space'}`)
       rowEl.append(key)
       desk.els.set(mac, [...(desk.els.get(mac) ?? []), key])
-      if (dom) desk.byDom.set(dom, mac)
     }
-    board.append(rowEl)
-  })
-  let held = null
+    return rowEl
+  }))
+}
+
+function nearestKey(board, x, y) {
+  let best = null, bestD = NEAR_KEY_PX
+  for (const key of board.querySelectorAll('.key')) {
+    const r = key.getBoundingClientRect()
+    const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))
+    if (d < bestD) { best = key; bestD = d }
+  }
+  return best
+}
+
+// One entry per finger (or mouse), so two-thumb taps and slides never leave a key stuck down.
+function bootKeys() {
+  for (const row of LAYOUT) for (const [, mac, , dom] of row) if (dom) desk.byDom.set(dom, mac)
+  const board = $('#keyboard')
+  const held = new Map() // pointerId → mac
+  const press = (id, key) => {
+    const mac = Number(key.dataset.mac)
+    if (held.get(id) === mac) return
+    release(id)
+    held.set(id, mac)
+    keyEvent(mac, true)
+  }
+  const release = (id) => {
+    if (!held.has(id)) return
+    const mac = held.get(id)
+    held.delete(id)
+    if (![...held.values()].includes(mac)) keyEvent(mac, false)
+  }
   board.addEventListener('pointerdown', (e) => {
-    const key = e.target.closest('.key')
+    const key = e.target.closest('.key') ?? nearestKey(board, e.clientX, e.clientY)
     if (!key) return
     e.stopPropagation() // a key, not a mouse click
-    held = Number(key.dataset.mac)
-    keyEvent(held, true)
+    unlock()
+    // touch captures the pointer to the first key; let go so a sliding finger can play the next one
+    if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId)
+    if (e.pointerType !== 'mouse' && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(HAPTIC_MS)
+    press(e.pointerId, key)
   })
-  addEventListener('pointerup', () => { if (held !== null) { keyEvent(held, false); held = null } })
+  board.addEventListener('pointerover', (e) => {
+    const key = held.has(e.pointerId) && e.target.closest('.key')
+    if (key) press(e.pointerId, key)
+  })
+  // pointercancel: the browser took the gesture over (page scroll), so let the key up
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (e) => release(e.pointerId))
+  const rebuild = () => { [...held.keys()].forEach(release); buildKeyboard() }
+  COMPACT.addEventListener('change', rebuild)
+  NARROW.addEventListener('change', rebuild)
 }
 
 function buildVoices() {
@@ -163,8 +233,8 @@ function tickWpm() {
 function moveBelts() {
   desk.belt -= 8
   for (const el of document.querySelectorAll('#belt, .hazard-text')) {
-    const half = el.scrollWidth / 2
-    el.style.setProperty('--belt', `${half ? desk.belt % half : 0}px`)
+    const loop = el.scrollWidth / (el.id === 'belt' ? 4 : 2) // the belt text is repeated 4×, the hazard text 2×
+    el.style.setProperty('--belt', `${loop ? desk.belt % loop : 0}px`)
   }
 }
 
@@ -297,7 +367,9 @@ function bootInput() {
     const part = e.target.closest('.mouse-btn')
     if (e.pointerType === 'mouse' || part) mouseEvent(part?.dataset.button ?? BUTTONS[e.button] ?? 'left', false)
   })
-  $('#gate').addEventListener('click', () => { unlock(); say('sound on! go on, type.', true) })
+  $('#gate').addEventListener('click', () => { unlock(); say(TAP_UI.matches ? 'sound on! go on, tap.' : 'sound on! go on, type.', true) })
+  // iOS Safari only lets audio start inside touchend/click; pointerdown may be too early. Retry there (cheap no-op once running).
+  for (const type of ['touchend', 'click']) addEventListener(type, unlock, { capture: true, passive: true })
 }
 
 // ---------- entrance choreography ----------
@@ -336,7 +408,9 @@ function entrance() {
   $('.buddy').animate([{ opacity: 0, transform: 'translateY(50px) scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 1450, easing: ease, fill: 'backwards' })
 }
 
+if (TAP_UI.matches) $('#bubble').textContent = "psst. I'm Clacky. go on, tap a key."
 buildKeyboard()
+bootKeys()
 buildVoices()
 bootInput()
 entrance()
