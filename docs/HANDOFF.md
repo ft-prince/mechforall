@@ -1,7 +1,7 @@
 # MechForAll: project handoff
 
 Everything a new session (or a new person) needs to pick this up cold.
-Last updated 2026-11-29, version **0.3.0** (tag `v0.3.0`).
+Last updated 2026-11-30, version **0.4.0** (tag `v0.4.0`).
 
 ## What we're building
 
@@ -82,7 +82,7 @@ Done and pushed: Windows port + review fixes, device auto-detect, responsive lan
 list + video slot, guided tour, board sizes, plainer wording, faster key path, sleep-friendly audio,
 start at login, mute hotkey, menu/tray volume, v1 demo video (62 s, on the site), tag v0.3.0.
 
-Since 0.3.0 (pushed): Desk Unit redesign of app + site + video + README; CI now launches the real
+0.4.0 (tag v0.4.0): Desk Unit redesign of app + site + video + README; CI now launches the real
 Windows exe on windows-latest, types into it and uploads a screenshot + log (artifact `smoke-test`):
 window, WebView2 UI and keyboard hook confirmed working there.
 
