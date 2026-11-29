@@ -18,7 +18,7 @@ public static class KeyMap
         for (int i = 0; i < 26; i++) m[0x41 + i] = letters[i];
         int[] digits = [29, 18, 19, 20, 21, 23, 22, 26, 28, 25]; // 0…9
         for (int i = 0; i < 10; i++) m[0x30 + i] = digits[i];
-        int[] fkeys = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113]; // F1…F15
+        int[] fkeys = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]; // F1…F20
         for (int i = 0; i < fkeys.Length; i++) m[0x70 + i] = fkeys[i];
         int[] numpad = [82, 83, 84, 85, 86, 87, 88, 89, 91, 92]; // numpad 0…9
         for (int i = 0; i < 10; i++) m[0x60 + i] = numpad[i];

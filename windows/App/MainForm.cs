@@ -27,6 +27,7 @@ sealed partial class MainForm : Form
     Moment[] moments;
     readonly System.Windows.Forms.Timer watchdog = new() { Interval = WATCHDOG_MS };
     readonly HashSet<string> pickedApps = new(StringComparer.OrdinalIgnoreCase); // openApp tricks may only use exes the user picked
+    readonly HashSet<int> knownKeys;  // in-memory copy of settings.SeenKeys
     int keyCount, clickCount;
     bool quitting;
 
@@ -42,6 +43,7 @@ sealed partial class MainForm : Form
         Controls.Add(web);
 
         moments = settings.Moments;
+        knownKeys = [.. settings.SeenKeys];
         sound.Room = settings.Room;
         var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("MainForm must be created on the UI thread");
         void Post(Action action) => ui.Post(_ => action(), null);
@@ -183,6 +185,7 @@ sealed partial class MainForm : Form
     void KeyEvent(int code, bool isDown, bool echo)
     {
         if (isDown) keyCount++;
+        if (isDown && echo) LearnKey(code);
         if (CanPlay(mouse: false) && !PlayKeyboardPack(code, isDown))
         {
             var r = settings.KeyboardProfile;
@@ -214,6 +217,16 @@ sealed partial class MainForm : Form
         int v = Random.Shared.Next(Synth.MOUSE_VARIANTS);
         if (PlayMousePack(s, v)) return;
         sound.Play(MouseSoundKey(r, key, v), (float)settings.MouseVolume, (float)settings.PitchWobble, Realism.MOUSE_PAN, () => Synth.Mouse(r, s, v));
+    }
+
+    /// Devices learn themselves: a key code seen for the first time is remembered and drawn on the desk.
+    /// ponytail: Windows low-level hooks only report left/right/middle/X1/X2; gaming mice's extra buttons arrive
+    /// as keys (F13–F20, macros) via the vendor software, so they show up here instead of as mouse buttons.
+    void LearnKey(int code)
+    {
+        if (code is < 0 or > 127 || knownKeys.Count >= Settings.MAX_SEEN_KEYS || !knownKeys.Add(code)) return;
+        settings.SetSeenKeys(knownKeys);
+        if (IsUIVisible) PushState();
     }
 
     static string KeySoundKey(Recipe r, KeyClass cls, bool isDown, int v) => $"k/{r.Id}/{cls}/{isDown}/{v}";

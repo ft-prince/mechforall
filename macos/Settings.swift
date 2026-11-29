@@ -2,6 +2,8 @@ import Foundation
 
 let PITCH_WOBBLE_RANGE = 0.0...0.2
 let MAX_BUNDLE_ID_LENGTH = 255
+let MAX_SEEN_KEYS = 128
+let MAX_SEEN_BUTTONS = 32
 
 /// UserDefaults with defaults + clamping. Setters ignore invalid input.
 final class Settings {
@@ -69,7 +71,8 @@ final class Settings {
     var tricks: [Trick] {
         get {
             let stored = d.data(forKey: "tricks").flatMap { try? JSONDecoder().decode([Trick].self, from: $0) } ?? []
-            return stored.filter { t in TRICK_TRIGGERS.contains { $0.id == t.trigger && $0.gestures.contains(t.gesture) } } // e.g. old fn+hold
+            let triggers = trickTriggers(extraButtons: seenButtons)
+            return stored.filter { t in triggers.contains { $0.id == t.trigger && $0.gestures.contains(t.gesture) } } // e.g. old fn+hold
         }
         set {
             do { d.set(try JSONEncoder().encode(newValue), forKey: "tricks") } catch { NSLog("MechForAll: couldn't save tricks: \(error)") }
@@ -78,6 +81,12 @@ final class Settings {
     func setTrick(_ trick: Trick?, trigger: String, gesture: Gesture) {
         tricks = tricks.filter { !($0.trigger == trigger && $0.gesture == gesture) } + (trick.map { [$0] } ?? [])
     }
+
+    /// Every key code / extra mouse button ever pressed, so the desk can draw what these devices really have.
+    var seenKeys: [Int] { (d.array(forKey: "seenKeys") as? [Int] ?? []).filter { (0...127).contains($0) } }
+    var seenButtons: [Int] { (d.array(forKey: "seenButtons") as? [Int] ?? []).filter(EXTRA_BUTTON_RANGE.contains) }
+    func setSeen(keys: Set<Int>) { d.set(Array(keys.filter { (0...127).contains($0) }.sorted().prefix(MAX_SEEN_KEYS)), forKey: "seenKeys") }
+    func setSeen(buttons: Set<Int>) { d.set(Array(buttons.filter(EXTRA_BUTTON_RANGE.contains).sorted().prefix(MAX_SEEN_BUTTONS)), forKey: "seenButtons") }
 
     var mutedApps: Set<String> { Set(d.stringArray(forKey: "mutedApps") ?? []) }
     func setApp(_ bundleId: String, muted: Bool) {

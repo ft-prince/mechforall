@@ -414,6 +414,7 @@ function tickWpm() {
 // ---------- render all ----------
 
 function render() {
+  renderDevices() // first: registers the extra keys tricks/animations look up
   renderHeader()
   renderShop()
   renderTricks()
@@ -476,19 +477,23 @@ function bootInput() {
 function bootBrowserDemo() {
   const byLabel = new Map(KEY_ROWS.flat().map(([label, code]) => [label, code]))
   const named = { ' ': 49, Enter: 36, Backspace: 51, Tab: 48, Shift: 56, Escape: 53, CapsLock: 57, Meta: 55, Alt: 58, Control: 59, ArrowLeft: 123, ArrowUp: 126, ArrowDown: 125, ArrowRight: 124 }
-  const codeOf = (e) => named[e.key] ?? byLabel.get(e.key.toLowerCase())
+  const codeOf = (e) => DOM_EXTRA_CODES[e.code] ?? named[e.key] ?? byLabel.get(e.key.toLowerCase())
   document.addEventListener('keydown', (e) => {
     const code = codeOf(e)
     if (code === undefined || e.repeat) return
     e.preventDefault()
+    learnKey(code)
     window.mech.key(code, true, state.keyCount + 1)
   })
   document.addEventListener('keyup', (e) => {
     const code = codeOf(e)
     if (code !== undefined) window.mech.key(code, false)
   })
-  const buttonOf = (e) => ['left', 'middle', 'right'][e.button] ?? 'left'
-  document.addEventListener('mousedown', (e) => window.mech.mouse(buttonOf(e), true, state.clickCount + 1))
+  const buttonOf = (e) => ['left', 'middle', 'right', 'back', 'forward'][e.button] ?? `b${e.button}`
+  document.addEventListener('mousedown', (e) => {
+    learnButton(e.button)
+    window.mech.mouse(buttonOf(e), true, state.clickCount + 1)
+  })
   document.addEventListener('mouseup', (e) => window.mech.mouse(buttonOf(e), false))
   document.addEventListener('wheel', (e) => window.mech.scroll(e.deltaY > 0 ? 1 : -1), { passive: true })
 }
@@ -500,6 +505,7 @@ bootDecor()
 bootInput()
 bootTricks()
 bootDeck()
+bootDevices()
 render()
 setInterval(tickWpm, 500)
 send('ready')

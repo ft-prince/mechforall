@@ -24,15 +24,18 @@ final class TrickEngine {
     private var timers: [String: Timer] = [:]
     private(set) var isRecording = false
 
-    func configure(tricks: [Trick], enabled: Bool) {
+    private var triggers = TRICK_TRIGGERS
+
+    func configure(tricks: [Trick], enabled: Bool, extraButtons: [Int] = []) {
         self.tricks = tricks
+        triggers = trickTriggers(extraButtons: extraButtons)
         isEnabled = enabled
         timers.values.forEach { $0.invalidate() }
         timers = [:]
         mouse = [:]
         keys = [:]
         guard enabled else { return }
-        for t in TRICK_TRIGGERS {
+        for t in triggers {
             let bound = Set(tricks.filter { $0.trigger == t.id }.map(\.gesture))
             guard !bound.isEmpty else { continue }
             if let n = t.buttonNumber { mouse[n] = MouseGestureDetector(bound: bound, doubleWindow: NSEvent.doubleClickInterval) }
@@ -131,7 +134,7 @@ final class TrickEngine {
         for k in keys.keys where k != code { keys[k]?.cancel() }
     }
 
-    private func triggerId(_ n: Int64) -> String { TRICK_TRIGGERS.first { $0.buttonNumber == n }?.id ?? "" }
+    private func triggerId(_ n: Int64) -> String { triggers.first { $0.buttonNumber == n }?.id ?? "" }
 
     private func emit(_ out: [GestureOutput], trigger: String, buttonNumber: Int64?) {
         for o in out {

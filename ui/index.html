@@ -34,6 +34,7 @@
     <section class="left">
       <div class="desk" aria-label="Your keyboard and mouse">
         <span class="tab-label">fig. 1 — the desk</span>
+        <span class="device-chip" id="device-chip" aria-live="polite"></span>
 
         <div class="buddy" id="buddy">
           <p class="bubble" id="bubble">hi! I'm Clacky. type anything, anywhere.</p>
@@ -74,6 +75,10 @@
               <g class="wheel-ridges" id="wheel"><path d="M31 18 H39 M31 22 H39 M31 26 H39 M31 30 H39 M31 34 H39 M31 14 H39"/></g>
             </g>
           </svg>
+        </div>
+        <div class="extra-keys" id="extra-keys" hidden>
+          <span class="fig">your board also has</span>
+          <div class="extra-row" id="extra-row"></div>
         </div>
 
         <button class="zoom-out" id="zoom-out" type="button">← zoom out</button>
@@ -193,6 +198,7 @@
   <script src="mascot.js"></script>
   <script src="tricks.js"></script>
   <script src="deck.js"></script>
+  <script src="devices.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

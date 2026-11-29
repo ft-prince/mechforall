@@ -10,7 +10,8 @@ private let BUTTON_BACK: Int64 = 3, BUTTON_FORWARD: Int64 = 4
 /// when Accessibility is trusted, which Tricks need.
 final class InputTap {
     var onKey: ((_ keyCode: Int, _ isDown: Bool) -> Void)?
-    var onMouse: ((_ button: MouseButton, _ isDown: Bool) -> Void)?
+    /// `number` is the raw button number (0 left, 1 right, 2 middle, 3 back, 4 forward, 5+ extra buttons).
+    var onMouse: ((_ button: MouseButton, _ number: Int, _ isDown: Bool) -> Void)?
     var onScroll: ((_ direction: Int) -> Void)?
     /// Every non-repeat key press with its modifiers (moments: ⌘C → meme card).
     var onKeyCombo: ((_ keyCode: Int, _ flags: CGEventFlags) -> Void)?
@@ -89,14 +90,15 @@ final class InputTap {
             onKey?(code, isDown)
             return filter?(.modifier(code: code, isDown: isDown)) ?? false
         case .leftMouseDown, .leftMouseUp:
-            onMouse?(.left, type == .leftMouseDown)
+            onMouse?(.left, 0, type == .leftMouseDown)
             return filter?(.mouse(buttonNumber: 0, isDown: type == .leftMouseDown, at: event.location)) ?? false
         case .rightMouseDown, .rightMouseUp:
-            onMouse?(.right, type == .rightMouseDown)
+            onMouse?(.right, 1, type == .rightMouseDown)
             return filter?(.mouse(buttonNumber: 1, isDown: type == .rightMouseDown, at: event.location)) ?? false
         case .otherMouseDown, .otherMouseUp:
             let number = event.getIntegerValueField(.mouseEventButtonNumber)
-            onMouse?(number == BUTTON_BACK ? .back : number == BUTTON_FORWARD ? .forward : .middle, type == .otherMouseDown)
+            let sound: MouseButton = number == 2 ? .middle : number == BUTTON_FORWARD ? .forward : .back // extras sound like side buttons
+            onMouse?(sound, Int(number), type == .otherMouseDown)
             return filter?(.mouse(buttonNumber: number, isDown: type == .otherMouseDown, at: event.location)) ?? false
         case .scrollWheel:
             scroll(event)

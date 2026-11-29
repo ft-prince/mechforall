@@ -7,7 +7,7 @@ private let AX_PROMPT_KEY = "AXTrustedCheckOptionPrompt" // kAXTrustedCheckOptio
 /// Tricks half of the JS bridge. Everything from the web view is validated before it touches settings.
 extension AppDelegate {
     func configureTricks() {
-        tricks.configure(tricks: settings.tricks, enabled: settings.tricksEnabled)
+        tricks.configure(tricks: settings.tricks, enabled: settings.tricksEnabled, extraButtons: Array(knownButtons))
     }
 
     func fireTrick(_ trick: Trick) {
@@ -26,10 +26,10 @@ extension AppDelegate {
             guard let trigger = body["trigger"] as? String, let gesture = body["gesture"] as? String,
                   let g = Gesture(rawValue: gesture), let action = body["action"] as? [String: Any] else { return false }
             if action["kind"] as? String == "none" {
-                guard TRICK_TRIGGERS.contains(where: { $0.id == trigger && $0.gestures.contains(g) }) else { return false }
+                guard trickTriggers(extraButtons: Array(knownButtons)).contains(where: { $0.id == trigger && $0.gestures.contains(g) }) else { return false }
                 settings.setTrick(nil, trigger: trigger, gesture: g)
             } else {
-                guard let trick = validTrick(trigger: trigger, gesture: gesture, action: action) else {
+                guard let trick = validTrick(trigger: trigger, gesture: gesture, action: action, extraButtons: Array(knownButtons)) else {
                     NSLog("MechForAll: rejected trick \(trigger)/\(gesture)")
                     return false
                 }
@@ -71,7 +71,7 @@ extension AppDelegate {
             "accessibility": canControl,
             "tricks": settings.tricks.map { t -> [String: Any] in ["trigger": t.trigger, "gesture": t.gesture.rawValue, "action": actionJSON(t.action)] },
             "trickActions": TRICK_ACTIONS.map { ["kind": $0.kind, "name": $0.name, "group": $0.group] },
-            "trickTriggers": TRICK_TRIGGERS.map { ["id": $0.id, "name": $0.name, "device": $0.device, "gestures": $0.gestures.map(\.rawValue)] },
+            "trickTriggers": trickTriggers(extraButtons: Array(knownButtons)).map { ["id": $0.id, "name": $0.name, "device": $0.device, "gestures": $0.gestures.map(\.rawValue)] },
         ]
     }
 

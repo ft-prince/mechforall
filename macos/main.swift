@@ -32,6 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let front = FrontApp()
     private var keyCount = 0
     private var clickCount = 0
+    var knownKeys = Set<Int>()     // in-memory copy of settings.seenKeys (Devices.swift)
+    var knownButtons = Set<Int>()  // in-memory copy of settings.seenButtons
 
     // MARK: lifecycle
 
@@ -40,7 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         buildWindow()
         buildStatusItem()
         tap.onKey = { [weak self] code, down in self?.keyEvent(code, isDown: down, echo: true) }
-        tap.onMouse = { [weak self] button, down in self?.mouseEvent(button, isDown: down, echo: true) }
+        tap.onMouse = { [weak self] button, number, down in self?.mouseEvent(button, number: number, isDown: down, echo: true) }
+        knownKeys = Set(settings.seenKeys)
+        knownButtons = Set(settings.seenButtons)
         tap.onScroll = { [weak self] dir in self?.scrollEvent(dir, echo: true) }
         tap.onKeyCombo = { [weak self] code, flags in self?.keyCombo(code, flags) }
         moments = settings.moments
@@ -96,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func keyEvent(_ code: Int, isDown: Bool, echo: Bool) {
         if isDown { keyCount += 1 }
+        if isDown && echo { learnKey(code) }
         if canPlay(mouse: false) && !playKeyboardPack(code: code, isDown: isDown) {
             let r = settings.keyboardProfile, cls = keyClass(for: code), v = variant(for: code)
             sound.play("k/\(r.id)/\(cls)/\(isDown)/\(v)", volume: Float(settings.keyboardVolume), wobble: Float(settings.pitchWobble),
@@ -106,10 +111,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if echo && isUIVisible { js("mech.key(\(code), \(isDown), \(keyCount))") }
     }
 
-    private func mouseEvent(_ button: MouseButton, isDown: Bool, echo: Bool) {
+    private func mouseEvent(_ button: MouseButton, number: Int? = nil, isDown: Bool, echo: Bool) {
         if isDown { clickCount += 1 }
+        if isDown, let number { learnButton(number) }
         playMouse(.click(button, isDown: isDown), key: "\(button)/\(isDown)")
-        if echo && isUIVisible { js("mech.mouse('\(button.rawValue)', \(isDown), \(clickCount))") }
+        if echo && isUIVisible { js("mech.mouse('\(uiButtonName(button, number: number))', \(isDown), \(clickCount))") }
     }
 
     private func scrollEvent(_ direction: Int, echo: Bool) {
@@ -202,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             "keyboardProfiles": RECIPES.map { ["id": $0.id, "name": $0.name, "family": $0.family] } + packProfiles("keyboard"),
             "mouseProfiles": MOUSE_RECIPES.map { ["id": $0.id, "name": $0.name] } + packProfiles("mouse"),
             "mutedApps": muted.sorted(), "frontApp": frontApp,
-        ].merging(trickState()) { a, _ in a }.merging(momentState()) { a, _ in a })
+        ].merging(trickState()) { a, _ in a }.merging(momentState()) { a, _ in a }.merging(deviceState()) { a, _ in a })
         statusItem?.button?.appearsDisabled = !settings.enabled
     }
 

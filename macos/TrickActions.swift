@@ -45,6 +45,16 @@ let TRICK_TRIGGERS: [TrickTrigger] = [
     TrickTrigger(id: "key.63", name: "fn", gestures: [.double], keyCode: 63), // holding fn/globe belongs to macOS (emoji, dictation)
 ]
 
+/// Mouse buttons past back/forward (gaming mice). They appear once pressed; see Devices.swift.
+let EXTRA_BUTTON_RANGE = 5...31
+
+/// The fixed triggers + one per detected extra mouse button (`mouse.b<N>`, any gesture).
+func trickTriggers(extraButtons: [Int]) -> [TrickTrigger] {
+    TRICK_TRIGGERS + Set(extraButtons.filter(EXTRA_BUTTON_RANGE.contains)).sorted().map {
+        TrickTrigger(id: "mouse.b\($0)", name: "Button \($0)", gestures: [.click, .double, .hold], buttonNumber: Int64($0))
+    }
+}
+
 let TRICK_ACTIONS: [(kind: String, name: String, group: String)] = [
     ("missionControl", "Mission Control", "windows"), ("appExpose", "App Exposé", "windows"), ("showDesktop", "Show Desktop", "windows"),
     ("back", "Back (⌘[)", "navigate"), ("forward", "Forward (⌘])", "navigate"),
@@ -58,8 +68,8 @@ let TRICK_ACTIONS: [(kind: String, name: String, group: String)] = [
 
 // MARK: - Validation (everything from JS passes through here)
 
-func validTrick(trigger: String, gesture: String, action: [String: Any]) -> Trick? {
-    guard let t = TRICK_TRIGGERS.first(where: { $0.id == trigger }), let g = Gesture(rawValue: gesture), t.gestures.contains(g),
+func validTrick(trigger: String, gesture: String, action: [String: Any], extraButtons: [Int] = []) -> Trick? {
+    guard let t = trickTriggers(extraButtons: extraButtons).first(where: { $0.id == trigger }), let g = Gesture(rawValue: gesture), t.gestures.contains(g),
           let kind = action["kind"] as? String, TRICK_ACTIONS.contains(where: { $0.kind == kind }) else { return nil }
     var a = TrickAction(kind: kind)
     switch kind {
@@ -195,4 +205,7 @@ func runTrickValidationSelfTest() {
     precondition(validTrick(trigger: "key.63", gesture: "hold", action: ["kind": "copy"]) == nil, "fn is double-tap only")
     precondition(validTrick(trigger: "key.63", gesture: "double", action: ["kind": "zoomIn"]) != nil, "zoom actions exist")
     precondition(Set(TRICK_ACTIONS.map(\.kind)).count == TRICK_ACTIONS.count, "action kinds unique")
+    precondition(validTrick(trigger: "mouse.b7", gesture: "hold", action: ["kind": "copy"]) == nil, "undetected extra button")
+    precondition(validTrick(trigger: "mouse.b7", gesture: "hold", action: ["kind": "copy"], extraButtons: [7]) != nil, "detected extra button")
+    precondition(Array(trickTriggers(extraButtons: [4, 32, 6, 6]).dropFirst(TRICK_TRIGGERS.count).map(\.id)) == ["mouse.b6"], "extras range + dedupe")
 }

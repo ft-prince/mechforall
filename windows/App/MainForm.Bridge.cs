@@ -93,6 +93,7 @@ sealed partial class MainForm
             ["keyboardProfiles"] = Recipes.KEYBOARD.Select(r => (object)new { id = r.Id, name = r.Name, family = r.Family }).Concat(PackProfiles("keyboard")),
             ["mouseProfiles"] = Recipes.MOUSE.Select(r => (object)new { id = r.Id, name = r.Name }).Concat(PackProfiles("mouse")),
             ["mutedApps"] = muted.Order(StringComparer.OrdinalIgnoreCase), ["frontApp"] = frontApp,
+            ["detectedKeys"] = knownKeys.Order(), ["detectedButtons"] = Array.Empty<int>(), // extra mouse buttons arrive as keys on Windows
         };
         foreach (var (k, v) in TrickState().Concat(MomentState())) state[k] = v;
         PushJson("state", state);

@@ -11,6 +11,7 @@ sealed class Settings
     static readonly string FILE = Path.Combine(ROOT, "settings.json");
     const double PITCH_WOBBLE_MAX = 0.2;
     const int MAX_APP_ID_LENGTH = 255;
+    public const int MAX_SEEN_KEYS = 128;
 
     public static readonly JsonSerializerOptions JSON = new()
     {
@@ -34,6 +35,7 @@ sealed class Settings
         public bool TricksEnabled { get; init; } = true;
         public Trick[] Tricks { get; init; } = [];
         public string[] MutedApps { get; init; } = [];
+        public int[] SeenKeys { get; init; } = [];
     }
 
     Data d = Load();
@@ -102,6 +104,11 @@ sealed class Settings
 
     public void SetTrick(Trick? trick, string trigger, Gesture gesture) =>
         Save(d with { Tricks = Tricks.Where(t => !(t.Trigger == trigger && t.Gesture == gesture)).Concat(trick is null ? [] : [trick]).ToArray() });
+
+    /// Every key code ever pressed, so the desk can draw what this keyboard really has (numpad, F13+, macro keys).
+    public int[] SeenKeys => (d.SeenKeys ?? []).Where(c => c is >= 0 and <= 127).Distinct().Take(MAX_SEEN_KEYS).ToArray();
+    public void SetSeenKeys(IEnumerable<int> keys) =>
+        Save(d with { SeenKeys = keys.Where(c => c is >= 0 and <= 127).Distinct().Order().Take(MAX_SEEN_KEYS).ToArray() });
 
     public ISet<string> MutedApps => d.MutedApps.ToHashSet(StringComparer.OrdinalIgnoreCase);
 

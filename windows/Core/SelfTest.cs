@@ -53,6 +53,8 @@ public static class SelfTest
         Check(KeyMap.ToMac(0xA3, false) == 62 && KeyMap.ToMac(0xA5, false) == 61 && KeyMap.ToMac(0xA1, false) == 60, "right modifiers");
         Check(KeyMap.ToMac(0x5B, false) == 55 && KeyMap.ToMac(0x7B, false) == 111, "win = cmd position, F12");
         Check(KeyMap.ToMac(0xFF, false) == KeyMap.UNKNOWN, "unknown vk");
+        Check(KeyMap.ToMac(0x7F, false) == 106 && KeyMap.ToMac(0x83, false) == 90, "F16 and F20 (macro keys of big mice/boards)");
+        Check(KeyMap.ToMac(0x60, false) == 82 && KeyMap.ToMac(0x5D, false) == 110, "numpad 0, menu key");
         Check(KeyMap.ToVk(8) == 0x43 && KeyMap.ToVk(56) == 0xA0 && KeyMap.ToVk(59) == 0xA2, "reverse map prefers sided modifiers");
         Check(Enumerable.Range(0x41, 26).Select(vk => KeyMap.ToMac(vk, false)).Distinct().Count() == 26, "letters unique");
     }
