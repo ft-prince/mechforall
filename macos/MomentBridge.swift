@@ -7,6 +7,10 @@ private let FILE_PREFIX_LENGTH = 9 // "1a2b3c4d-" added so two "bruh.mp3" never 
 /// Moments (meme deck) half of the JS bridge.
 extension AppDelegate {
     func keyCombo(_ code: Int, _ flags: CGEventFlags) {
+        if code == MUTE_HOTKEY.keyCode && modifierNames(flags) == MUTE_HOTKEY.modifiers && !tricks.isRecording {
+            toggleSounds() // works while muted too; never swallowed
+            return
+        }
         guard settings.enabled, settings.deckEnabled, !isQuietHere, !tricks.isRecording else { return }
         let now = ProcessInfo.processInfo.systemUptime
         for m in momentsMatching(moments, keyCode: code, modifiers: modifierNames(flags)) where momentThrottle.allow(m.id, now: now) {

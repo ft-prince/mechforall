@@ -17,7 +17,7 @@ sealed partial class MainForm
 
     void FireTrick(Trick trick)
     {
-        TrickRunner.Run(trick.Action, () => { settings.Enabled = !settings.Enabled; PushState(); });
+        TrickRunner.Run(trick.Action, ToggleSounds);
         if (IsUIVisible) Js($"mech.trickFired({JsonSerializer.Serialize(trick.Trigger)}, {JsonSerializer.Serialize(TrickCatalog.Name(trick.Gesture))})");
     }
 
@@ -184,6 +184,11 @@ sealed partial class MainForm
 
     void KeyCombo(int code, string[] modifiers)
     {
+        if (code == MUTE_HOTKEY.KeyCode && modifiers.SequenceEqual(MUTE_HOTKEY.Modifiers) && !tricks.IsRecording)
+        {
+            ToggleSounds(); // works while muted too; never swallowed
+            return;
+        }
         if (!settings.Enabled || !settings.DeckEnabled || IsQuietHere || tricks.IsRecording) return;
         double now = InputHook.Now;
         foreach (var m in Moments.Matching(moments, code, modifiers).ToArray())

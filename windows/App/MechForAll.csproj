@@ -13,7 +13,7 @@
     <AssemblyName>MechForAll</AssemblyName>
     <RootNamespace>MechForAll</RootNamespace>
     <ApplicationIcon>AppIcon.ico</ApplicationIcon>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>MechForAll</Product>
     <Copyright>Drawn at the desk of ftprince.in</Copyright>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>

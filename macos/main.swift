@@ -3,7 +3,12 @@ import WebKit
 
 private let WINDOW_SIZE = NSSize(width: 1040, height: 700)
 private let DRAG_STRIP_HEIGHT: CGFloat = 34 // top strip of the web UI acts as a title bar
-private let PERMISSION_RETRY_SECONDS = 1.5
+private let PERMISSION_RETRY_SECONDS = 1.5   // while a permission is missing: notice the grant quickly
+private let PERMISSION_SETTLED_SECONDS = 10.0 // everything granted: just catch a later revoke
+private let MENU_SLIDER_WIDTH: CGFloat = 190
+private let MENU_INSET: CGFloat = 20
+/// ⌃⌥⌘M toggles all sounds from anywhere (M = key code 46). Fixed on purpose; shown in the UI as a hint.
+let MUTE_HOTKEY = (keyCode: 46, modifiers: ["cmd", "ctrl", "opt"])
 private let MAT_COLOR = NSColor(red: 0x1d / 255.0, green: 0x4a / 255.0, blue: 0x42 / 255.0, alpha: 1)
 private let INPUT_MONITORING_URL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!
 private let PORTFOLIO_URL = URL(string: "https://ftprince.in")!
@@ -38,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // MARK: lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let startHidden = launchedAsLoginItem
         buildMainMenu()
         buildWindow()
         buildStatusItem()
@@ -55,7 +61,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         configureTricks()
         front.onChange = { [weak self] in self?.pushState() }
         startTapWhenPermitted()
-        NSApp.activate(ignoringOtherApps: true)
+        warmVoices()
+        if startHidden { NSApp.setActivationPolicy(.accessory) } else { showWindow() }
+    }
+
+    /// Started by the login item (not by the user): stay in the menu bar, don't pop a window.
+    private var launchedAsLoginItem: Bool {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        return event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    /// Closing the window leaves a pure menu bar app (no Dock icon, no ⌘-Tab entry) that keeps clacking.
+    func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false } // keep clacking from the menu bar
@@ -79,7 +98,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         canControl = InputTap.canControl
         tricks.canSwallow = tap.isActive
         pushState()
-        Timer.scheduledTimer(withTimeInterval: PERMISSION_RETRY_SECONDS, repeats: true) { [weak self] _ in self?.recheckPermission() }
+        schedulePermissionCheck()
+    }
+
+    /// Polls fast while something is missing, slowly once all is granted (a revoke still gets noticed).
+    private func schedulePermissionCheck() {
+        let settled = canHearKeys && canControl && tap.isRunning
+        Timer.scheduledTimer(withTimeInterval: settled ? PERMISSION_SETTLED_SECONDS : PERMISSION_RETRY_SECONDS, repeats: false) { [weak self] _ in
+            self?.recheckPermission()
+            self?.schedulePermissionCheck()
+        }
     }
 
     private func recheckPermission() {
@@ -92,6 +120,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         pushState()
     }
 
+    /// Menu bar, a trick or ⌃⌥⌘M. Shows a deck card so you get feedback even with the window closed.
+    func toggleSounds() {
+        settings.setEnabled(!settings.enabled)
+        deck.show(caption: settings.enabled ? "sounds on ✦" : "shh… sounds off", imageURL: nil)
+        pushState()
+    }
+
+    /// Pre-render the selected voices off the main thread so the first press of a key never synthesizes
+    /// inside the event tap; buffers of voices no longer selected are dropped (bounded memory).
+    func warmVoices() {
+        let k = settings.keyboardProfile, m = settings.mouseProfile
+        sound.forget { key in
+            (key.hasPrefix("k/") && !key.hasPrefix("k/\(k.id)/")) || (key.hasPrefix("m/") && !key.hasPrefix("m/\(m.id)/"))
+                || (key.hasPrefix("p/") && !key.hasPrefix("p/\(self.settings.keyboardProfileId)/") && !key.hasPrefix("p/\(self.settings.mouseProfileId)/"))
+        }
+        var items: [(String, () -> [Float])] = []
+        for cls in KeyClass.allCases { for down in [true, false] { for v in 0..<VARIANTS_PER_CLASS {
+            items.append((keySoundKey(k, cls, down, v), { synthesize(k, keyClass: cls, isDown: down, variant: v) }))
+        } } }
+        for v in 0..<MOUSE_VARIANTS {
+            items.append((mouseSoundKey(m, "scroll", v), { synthesize(m, mouse: .scroll, variant: v) }))
+            for b in MouseButton.allCases { for down in [true, false] {
+                items.append((mouseSoundKey(m, "\(b)/\(down)", v), { synthesize(m, mouse: .click(b, isDown: down), variant: v) }))
+            } }
+        }
+        sound.warm(items)
+    }
+
+    private func keySoundKey(_ r: Recipe, _ cls: KeyClass, _ down: Bool, _ v: Int) -> String { "k/\(r.id)/\(cls)/\(down)/\(v)" }
+    private func mouseSoundKey(_ r: Recipe, _ key: String, _ v: Int) -> String { "m/\(r.id)/\(key)/\(v)" }
+
     // MARK: input -> sound
 
     var isUIVisible: Bool { window.isVisible && window.occlusionState.contains(.visible) }
@@ -103,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if isDown && echo { learnKey(code) }
         if canPlay(mouse: false) && !playKeyboardPack(code: code, isDown: isDown) {
             let r = settings.keyboardProfile, cls = keyClass(for: code), v = variant(for: code)
-            sound.play("k/\(r.id)/\(cls)/\(isDown)/\(v)", volume: Float(settings.keyboardVolume), wobble: Float(settings.pitchWobble),
+            sound.play(keySoundKey(r, cls, isDown, v), volume: Float(settings.keyboardVolume), wobble: Float(settings.pitchWobble),
                        pan: keyPan(code)) {
                 synthesize(r, keyClass: cls, isDown: isDown, variant: v)
             }
@@ -127,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard canPlay(mouse: true) else { return }
         let r = settings.mouseProfile, v = Int.random(in: 0..<MOUSE_VARIANTS)
         guard !playMousePack(s, variant: v) else { return }
-        sound.play("m/\(r.id)/\(key)/\(v)", volume: Float(settings.mouseVolume), wobble: Float(settings.pitchWobble), pan: MOUSE_PAN) {
+        sound.play(mouseSoundKey(r, key, v), volume: Float(settings.mouseVolume), wobble: Float(settings.pitchWobble), pan: MOUSE_PAN) {
             synthesize(r, mouse: s, variant: v)
         }
     }
@@ -139,14 +198,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let bool = body["value"] as? Bool, number = body["value"] as? Double, string = body["value"] as? String
         switch cmd {
         case "ready": break
-        case "setEnabled": if let bool { settings.enabled = bool }
-        case "setMouseEnabled": if let bool { settings.mouseEnabled = bool }
+        case "setEnabled": if let bool { settings.setEnabled(bool) }
+        case "setMouseEnabled": if let bool { settings.setMouseEnabled(bool) }
         case "setKeyboardProfile": if let string { settings.setKeyboardProfile(string, custom: customKeyboardIds) }
         case "setMouseProfile": if let string { settings.setMouseProfile(string, custom: customMouseIds) }
-        case "setRoom": if let number { settings.room = number; sound.room = settings.room }
-        case "setKeyboardVolume": if let number { settings.keyboardVolume = number }
-        case "setMouseVolume": if let number { settings.mouseVolume = number }
-        case "setPitchWobble": if let number { settings.pitchWobble = number }
+        // Mixer sliders: the UI already shows the new value, so no full state push per drag tick.
+        case "setRoom": if let number { settings.room = number; sound.room = settings.room }; return
+        case "setKeyboardVolume": if let number { settings.setKeyboardVolume(number) }; return
+        case "setMouseVolume": if let number { settings.setMouseVolume(number) }; return
+        case "setPitchWobble": if let number { settings.setPitchWobble(number) }; return
+        case "setLaunchAtLogin": if let bool { setLaunchAtLogin(bool) }
+        case "restartInput": return // Windows only (its hooks can be reinstalled); macOS rechecks permissions by itself
         case "press":
             if let code = body["code"] as? Int, (0...127).contains(code), let down = body["down"] as? Bool { keyEvent(code, isDown: down, echo: false) }
             return
@@ -193,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func pushState() {
         packs.warm(settings.keyboardProfileId) // no-ops for built-in voices and already-warm packs
         packs.warm(settings.mouseProfileId)
+        warmVoices()                            // no-op once the selected voices are cached
         let muted = settings.mutedApps
         let other = front.lastOther
         let frontApp: Any = other.map { app -> [String: Any] in
@@ -208,6 +271,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             "keyboardProfiles": RECIPES.map { ["id": $0.id, "name": $0.name, "family": $0.family] } + packProfiles("keyboard"),
             "mouseProfiles": MOUSE_RECIPES.map { ["id": $0.id, "name": $0.name] } + packProfiles("mouse"),
             "mutedApps": muted.sorted(), "frontApp": frontApp,
+            "launchAtLogin": isLaunchAtLoginOn,
+            "muteHotkey": ["keyCode": MUTE_HOTKEY.keyCode, "modifiers": MUTE_HOTKEY.modifiers],
         ].merging(trickState()) { a, _ in a }.merging(momentState()) { a, _ in a }.merging(deviceState()) { a, _ in a })
         statusItem?.button?.appearsDisabled = !settings.enabled
     }
@@ -235,10 +300,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             fatalError("MechForAll: ui/index.html missing from the app bundle, rebuild with ./build.sh")
         }
         webView.loadFileURL(index, allowingReadAccessTo: index.deletingLastPathComponent())
-        window.makeKeyAndOrderFront(nil)
     }
 
     @objc private func showWindow() {
+        NSApp.setActivationPolicy(.regular) // back in the Dock while the window is open
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -293,7 +358,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(item("Sounds On", #selector(toggleEnabled), on: settings.enabled))
+        let soundsOn = item("Sounds On", #selector(toggleEnabled), on: settings.enabled)
+        soundsOn.keyEquivalent = "m"                                    // display only: ⌃⌥⌘M works system-wide
+        soundsOn.keyEquivalentModifierMask = [.control, .option, .command]
+        menu.addItem(soundsOn)
+        menu.addItem(volumeItem())
         menu.addItem(item("Mouse Sounds", #selector(toggleMouse), on: settings.mouseEnabled))
         menu.addItem(item("Tricks On", #selector(toggleTricks), on: settings.tricksEnabled))
         if let app = front.lastOther, let id = app.bundleIdentifier {
@@ -306,12 +375,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(submenu("Mouse", mouse, selected: settings.mouseProfileId, #selector(pickMouse(_:))))
         menu.addItem(item("Meme Deck", #selector(toggleDeck), on: settings.deckEnabled))
         menu.addItem(.separator())
+        menu.addItem(item("Start at Login", #selector(toggleLaunchAtLogin), on: isLaunchAtLoginOn))
         menu.addItem(item("Open MechForAll…", #selector(showWindow)))
         menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
 
-    @objc private func toggleEnabled() { settings.enabled.toggle(); pushState() }
-    @objc private func toggleMouse() { settings.mouseEnabled.toggle(); pushState() }
+    /// Keyboard volume right in the menu bar menu, so quick changes never need the window.
+    private func volumeItem() -> NSMenuItem {
+        let label = NSTextField(labelWithString: "Keyboard volume")
+        label.font = .menuFont(ofSize: NSFont.smallSystemFontSize)
+        label.textColor = .secondaryLabelColor
+        label.frame = NSRect(x: MENU_INSET, y: 26, width: MENU_SLIDER_WIDTH, height: 16)
+        let slider = NSSlider(value: settings.keyboardVolume, minValue: 0, maxValue: 1, target: self, action: #selector(menuVolumeChanged(_:)))
+        slider.isContinuous = true
+        slider.frame = NSRect(x: MENU_INSET, y: 4, width: MENU_SLIDER_WIDTH, height: 22)
+        slider.setAccessibilityLabel("Keyboard volume")
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: MENU_SLIDER_WIDTH + MENU_INSET * 2, height: 46))
+        box.addSubview(label)
+        box.addSubview(slider)
+        let item = NSMenuItem()
+        item.view = box
+        return item
+    }
+
+    @objc private func menuVolumeChanged(_ slider: NSSlider) { settings.setKeyboardVolume(slider.doubleValue) }
+
+    func menuDidClose(_ menu: NSMenu) {
+        if isUIVisible { pushState() } // the window's slider catches up with the menu's
+    }
+
+    @objc private func toggleEnabled() { toggleSounds() }
+    @objc private func toggleMouse() { settings.setMouseEnabled(!settings.mouseEnabled); pushState() }
+    @objc private func toggleLaunchAtLogin() { setLaunchAtLogin(!isLaunchAtLoginOn); pushState() }
     @objc private func toggleTricks() { settings.tricksEnabled.toggle(); configureTricks(); pushState() }
     @objc private func toggleMuteApp(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }

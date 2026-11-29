@@ -15,6 +15,10 @@ sealed class SoundEngine : IDisposable
     const int LATENCY_MS = 20;          // WASAPI shared-mode buffer; lower starts to crackle on some drivers
     const float MAX_ROOM_WET = 0.3f;
     const int MIN_RESTART_GAP_MS = 2000; // a device that keeps dying must not spin us in a restart loop
+    /// An open WASAPI stream counts as "audio in use" and blocks idle sleep, so after this long without a
+    /// sound the stream pauses; the next sound resumes it before mixing (same as macOS).
+    const int AUDIO_IDLE_MS = 60_000;
+    const int IDLE_CHECK_MS = 10_000;
 
     readonly Mixer mixer = new(VOICE_POOL_SIZE);
     readonly ConcurrentDictionary<string, float[]> cache = new(); // filled on the UI thread and by background Warm()
@@ -23,6 +27,8 @@ sealed class SoundEngine : IDisposable
     readonly SynchronizationContext ui;
     WasapiOut? output;
     long lastRestartAt = long.MinValue / 2;
+    long lastSoundAt = Environment.TickCount64;
+    readonly System.Windows.Forms.Timer idle = new() { Interval = IDLE_CHECK_MS };
     bool disposed;
 
     public SoundEngine()
@@ -32,6 +38,21 @@ sealed class SoundEngine : IDisposable
         watcher = new DeviceWatcher(() => ui.Post(_ => Restart(), null));
         devices.RegisterEndpointNotificationCallback(watcher);
         Restart();
+        idle.Tick += (_, _) => PauseIfIdle();
+        idle.Start();
+    }
+
+    void PauseIfIdle()
+    {
+        if (output is not { PlaybackState: PlaybackState.Playing } o || Environment.TickCount64 - lastSoundAt < AUDIO_IDLE_MS) return;
+        o.Pause(); // stops the audio client: Windows can sleep again; buffers and the device stay ready
+    }
+
+    /// Called before every sound so the first click after idle still plays.
+    void Wake()
+    {
+        lastSoundAt = Environment.TickCount64;
+        if (output is { PlaybackState: PlaybackState.Paused } o) o.Play();
     }
 
     /// 0…1, how much desk/room you hear around the switch.
@@ -88,6 +109,7 @@ sealed class SoundEngine : IDisposable
     {
         var samples = Buffer(key, render);
         if (samples.Length == 0) return;
+        Wake();
         float velocity = VELOCITY_MIN + Random.Shared.NextSingle() * (1 - VELOCITY_MIN);
         float rate = wobble > 0 ? 1 + (Random.Shared.NextSingle() * 2 - 1) * wobble : 1;
         mixer.Start(samples, volume * velocity, Math.Clamp(pan, -1, 1), rate);
@@ -97,13 +119,21 @@ sealed class SoundEngine : IDisposable
     public void PlaySolo(string key, float volume, Func<float[]> render)
     {
         var samples = Buffer(key, render);
-        if (samples.Length > 0) mixer.StartSolo(samples, volume);
+        if (samples.Length == 0) return;
+        Wake();
+        mixer.StartSolo(samples, volume);
     }
 
     /// Forget cached buffers whose key starts with `prefix` (a removed pack, a replaced moment sound).
     public void Forget(string prefix)
     {
         foreach (var k in cache.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToArray()) cache.TryRemove(k, out _);
+    }
+
+    /// Drop every cached buffer whose key matches (voices that are no longer selected: bounded memory).
+    public void Forget(Func<string, bool> drop)
+    {
+        foreach (var k in cache.Keys.Where(drop).ToArray()) cache.TryRemove(k, out _);
     }
 
     float[] Buffer(string key, Func<float[]> render)
@@ -114,6 +144,7 @@ sealed class SoundEngine : IDisposable
     public void Dispose()
     {
         disposed = true;
+        idle.Dispose();
         devices.UnregisterEndpointNotificationCallback(watcher);
         if (output is { } o) { o.PlaybackStopped -= OnStopped; o.Dispose(); }
         devices.Dispose();

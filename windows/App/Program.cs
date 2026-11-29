@@ -20,7 +20,7 @@ static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext()); // before any Post-based component is built
         Application.ThreadException += (_, e) => Log.Warn("ui thread: " + e.Exception);
-        Application.Run(new MainForm());
+        Application.Run(new MainForm(startHidden: args.Contains("--hidden")));
         return 0;
     }
 }

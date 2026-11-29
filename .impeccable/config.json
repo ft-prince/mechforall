@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-11-29T06:56:19.839Z",
         "reason": "Claude: paper/cream tokens are copied from the user's own portfolio (ftprince.in CSS --paper #f4ecdc); app must match it"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "windows/App/bin/Release/net8.0-windows10.0.17763.0/ui/index.html"
+        ],
+        "createdAt": "2026-11-29T08:50:35.594Z",
+        "reason": "lead: generated build copy of ui/index.html (gitignored bin/ output); the source file is triaged instead"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "windows/App/bin/Release/net8.0-windows10.0.17763.0/win-x64/ui/index.html"
+        ],
+        "createdAt": "2026-11-29T08:53:19.320Z",
+        "reason": "lead: generated build copy of ui/index.html (gitignored bin/ output); the source file is triaged instead"
       }
     ]
   }

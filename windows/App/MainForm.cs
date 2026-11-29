@@ -12,6 +12,10 @@ sealed partial class MainForm : Form
     const string PORTFOLIO_URL = "https://ftprince.in";
     const int WATCHDOG_MS = 5000;           // how often we check that Windows didn't silently drop our hooks
     const uint HOOK_SILENCE_GRACE_MS = 2000; // input newer than the hook's last event by this much = hooks are dead
+    const int TRAY_SLIDER_WIDTH = 170;
+    const int PERCENT = 100;
+    /// Ctrl+Alt+M toggles all sounds from anywhere (M = macOS key code 46). Fixed on purpose; the UI shows it as a hint.
+    static readonly (int KeyCode, string[] Modifiers) MUTE_HOTKEY = (46, ["ctrl", "opt"]);
 
     readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = MAT_COLOR };
     readonly NotifyIcon tray = new();
@@ -28,11 +32,14 @@ sealed partial class MainForm : Form
     readonly System.Windows.Forms.Timer watchdog = new() { Interval = WATCHDOG_MS };
     readonly HashSet<string> pickedApps = new(StringComparer.OrdinalIgnoreCase); // openApp tricks may only use exes the user picked
     readonly HashSet<int> knownKeys;  // in-memory copy of settings.SeenKeys
+    readonly bool startHidden; // launched at login with --hidden: tray only until the user opens the window
+    bool allowShow, webStarted;
     int keyCount, clickCount;
     bool quitting;
 
-    public MainForm()
+    public MainForm(bool startHidden = false)
     {
+        this.startHidden = startHidden;
         Text = "MechForAll";
         ClientSize = WINDOW_SIZE;
         FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -65,7 +72,24 @@ sealed partial class MainForm : Form
         Microsoft.Win32.SystemEvents.SessionSwitch += (_, _) => hook.ResetHeld(); // Win+L / user switch eats key-ups
         WarmVoices();
         BuildTray();
+    }
+
+    /// The web UI only loads once the window is first shown (a hidden login start never pays for it).
+    void EnsureWeb()
+    {
+        if (webStarted) return;
+        webStarted = true;
         _ = InitWebAsync();
+    }
+
+    protected override void SetVisibleCore(bool value)
+    {
+        if (startHidden && !allowShow)
+        {
+            value = false;
+            if (!IsHandleCreated) CreateHandle(); // the form still needs a handle for timers, dialogs and the tray
+        }
+        base.SetVisibleCore(value);
     }
 
     static Icon AppIcon()
@@ -136,7 +160,32 @@ sealed partial class MainForm : Form
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
+        if (Visible) { EnsureWeb(); ResumeWeb(); }
+        else SuspendWeb();
         if (IsUIVisible) PushState(); // refresh counters after being hidden
+    }
+
+    /// Hidden in the tray, the page is the biggest memory user: let WebView2 suspend it and trim memory.
+    async void SuspendWeb()
+    {
+        if (web.CoreWebView2 is not { } core || core.IsSuspended) return;
+        try
+        {
+            core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
+            await core.TrySuspendAsync();
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { Log.Warn("couldn't suspend web view: " + e.Message); }
+    }
+
+    void ResumeWeb()
+    {
+        if (web.CoreWebView2 is not { } core) return;
+        try
+        {
+            if (core.IsSuspended) core.Resume();
+            core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { Log.Warn("couldn't resume web view: " + e.Message); }
     }
 
     protected override void OnResize(EventArgs e)
@@ -147,12 +196,13 @@ sealed partial class MainForm : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { watchdog.Dispose(); hook.Dispose(); sound.Dispose(); tray.Dispose(); }
+        if (disposing) { settings.Flush(); watchdog.Dispose(); hook.Dispose(); sound.Dispose(); tray.Dispose(); }
         base.Dispose(disposing);
     }
 
     void ShowMain()
     {
+        allowShow = true;
         Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
@@ -161,6 +211,7 @@ sealed partial class MainForm : Form
     void Quit()
     {
         quitting = true;
+        settings.Flush();
         tray.Visible = false;
         Application.Exit();
     }
@@ -237,6 +288,9 @@ sealed partial class MainForm : Form
     {
         var k = settings.KeyboardProfile;
         var m = settings.MouseProfile;
+        string kbPack = $"p/{settings.KeyboardProfileId}/", mousePack = $"p/{settings.MouseProfileId}/";
+        sound.Forget(key => (key.StartsWith("k/") && !key.StartsWith($"k/{k.Id}/")) || (key.StartsWith("m/") && !key.StartsWith($"m/{m.Id}/"))
+                            || (key.StartsWith("p/") && !key.StartsWith(kbPack) && !key.StartsWith(mousePack))); // bounded memory
         bool[] downUp = [true, false];
         var keys = Enum.GetValues<KeyClass>().SelectMany(cls => downUp.SelectMany(down => Enumerable.Range(0, Synth.VARIANTS_PER_CLASS)
             .Select(v => (KeySoundKey(k, cls, down, v), (Func<float[]>)(() => Synth.Key(k, cls, down, v))))));
@@ -267,7 +321,8 @@ sealed partial class MainForm : Form
         var m = tray.ContextMenuStrip!;
         m.Items.Clear();
         ToolStripMenuItem Item(string text, bool on, Action act) => new(text, null, (_, _) => act()) { Checked = on };
-        m.Items.Add(Item("Sounds On", settings.Enabled, () => { settings.Enabled = !settings.Enabled; PushState(); }));
+        m.Items.Add(new ToolStripMenuItem("Sounds On", null, (_, _) => ToggleSounds()) { Checked = settings.Enabled, ShortcutKeyDisplayString = "Ctrl+Alt+M" });
+        m.Items.Add(VolumeSlider());
         m.Items.Add(Item("Mouse Sounds", settings.MouseEnabled, () => { settings.MouseEnabled = !settings.MouseEnabled; PushState(); }));
         m.Items.Add(Item("Tricks On", settings.TricksEnabled, () => { settings.TricksEnabled = !settings.TricksEnabled; ConfigureTricks(); PushState(); }));
         if (front.LastOther is { } app)
@@ -284,8 +339,35 @@ sealed partial class MainForm : Form
                             id => settings.SetMouseProfile(id, CustomIds("mouse"))));
         m.Items.Add(Item("Meme Deck", settings.DeckEnabled, () => { settings.DeckEnabled = !settings.DeckEnabled; PushState(); }));
         m.Items.Add(new ToolStripSeparator());
+        m.Items.Add(Item("Start at Login", LoginItem.IsOn, () => { SetLaunchAtLogin(!LoginItem.IsOn); PushState(); }));
         m.Items.Add(Item("Open MechForAll…", false, ShowMain));
         m.Items.Add(Item("Quit", false, Quit));
+    }
+
+    /// Keyboard volume right in the tray menu, so quick changes never need the window.
+    ToolStripControlHost VolumeSlider()
+    {
+        var slider = new TrackBar
+        {
+            Minimum = 0, Maximum = PERCENT, TickStyle = TickStyle.None, AutoSize = false, Width = TRAY_SLIDER_WIDTH,
+            Value = (int)Math.Round(settings.KeyboardVolume * PERCENT), AccessibleName = "Keyboard volume",
+        };
+        slider.ValueChanged += (_, _) => settings.KeyboardVolume = (double)slider.Value / PERCENT; // Save is debounced
+        slider.MouseUp += (_, _) => { if (IsUIVisible) PushState(); };
+        return new ToolStripControlHost(slider) { ToolTipText = "Keyboard volume" };
+    }
+
+    /// Tray, a trick or Ctrl+Alt+M. Shows a deck card so there's feedback with the window closed.
+    void ToggleSounds()
+    {
+        settings.Enabled = !settings.Enabled;
+        deck.Show(settings.Enabled ? "sounds on ✦" : "shh… sounds off", null);
+        PushState();
+    }
+
+    void SetLaunchAtLogin(bool on)
+    {
+        if (!LoginItem.Set(on)) Toast("error", "Windows didn't let me change Start at Login.");
     }
 
     ToolStripMenuItem Submenu(string title, IEnumerable<(string Id, string Name)> profiles, string selected, Action<string> pick)

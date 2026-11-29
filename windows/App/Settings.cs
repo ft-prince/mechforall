@@ -50,17 +50,34 @@ sealed class Settings
         }
     }
 
+    const int SAVE_DEBOUNCE_MS = 300; // a dragged slider sends dozens of values; write the file once it settles
+    readonly object fileLock = new();
+    System.Threading.Timer? saveTimer;
+
+    /// Memory updates now (every reader sees it at once); the disk write is debounced onto a pool thread,
+    /// so the UI thread, which also runs the input hooks, never waits on the disk.
     void Save(Data next)
     {
         d = next;
-        try
+        saveTimer ??= new System.Threading.Timer(_ => Flush());
+        saveTimer.Change(SAVE_DEBOUNCE_MS, Timeout.Infinite);
+    }
+
+    /// Write the latest settings now (also called on quit so nothing is lost).
+    public void Flush()
+    {
+        var snapshot = d; // records are immutable: this is a consistent copy
+        lock (fileLock)
         {
-            Directory.CreateDirectory(ROOT);
-            var tmp = FILE + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(d, JSON));
-            File.Move(tmp, FILE, overwrite: true); // atomic-ish: a crash mid-write never leaves half a file
+            try
+            {
+                Directory.CreateDirectory(ROOT);
+                var tmp = FILE + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(snapshot, JSON));
+                File.Move(tmp, FILE, overwrite: true); // atomic-ish: a crash mid-write never leaves half a file
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("couldn't save settings: " + e.Message); }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("couldn't save settings: " + e.Message); }
     }
 
     static double Unit(double v) => Math.Clamp(v, 0, 1);

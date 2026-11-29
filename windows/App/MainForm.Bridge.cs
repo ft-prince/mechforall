@@ -21,10 +21,13 @@ sealed partial class MainForm
             case "setMouseEnabled": if (flag is { } b) settings.MouseEnabled = b; break;
             case "setKeyboardProfile": if (text is not null) settings.SetKeyboardProfile(text, CustomIds("keyboard")); break;
             case "setMouseProfile": if (text is not null) settings.SetMouseProfile(text, CustomIds("mouse")); break;
-            case "setRoom": if (number is { } r) { settings.Room = r; sound.Room = settings.Room; } break;
-            case "setKeyboardVolume": if (number is { } kv) settings.KeyboardVolume = kv; break;
-            case "setMouseVolume": if (number is { } mv) settings.MouseVolume = mv; break;
-            case "setPitchWobble": if (number is { } w) settings.PitchWobble = w; break;
+            // Mixer sliders: the UI already shows the value, so no full state push (and only a debounced save) per drag tick.
+            case "setRoom": if (number is { } r) { settings.Room = r; sound.Room = settings.Room; } return;
+            case "setKeyboardVolume": if (number is { } kv) settings.KeyboardVolume = kv; return;
+            case "setMouseVolume": if (number is { } mv) settings.MouseVolume = mv; return;
+            case "setPitchWobble": if (number is { } w) settings.PitchWobble = w; return;
+            case "setLaunchAtLogin": if (flag is { } login) SetLaunchAtLogin(login); break;
+            case "restartInput": hook.Restart(); break; // the permission sticker's "try again" when hooks failed
             case "press":
                 if (Json.TryInt(body, "code", out int code) && code is >= 0 and <= 127 && Json.Bool(body, "down") is { } down) KeyEvent(code, down, echo: false);
                 return;
@@ -55,7 +58,7 @@ sealed partial class MainForm
 
     void Js(string call)
     {
-        if (web.CoreWebView2 is { } core) _ = core.ExecuteScriptAsync("window.mech && " + call);
+        if (web.CoreWebView2 is { IsSuspended: false } core) _ = core.ExecuteScriptAsync("window.mech && " + call); // suspended = hidden; state is re-pushed on show
     }
 
     static readonly JsonSerializerOptions BRIDGE_JSON = new(Settings.JSON) { WriteIndented = false, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never };
@@ -93,6 +96,8 @@ sealed partial class MainForm
             ["keyboardProfiles"] = Recipes.KEYBOARD.Select(r => (object)new { id = r.Id, name = r.Name, family = r.Family }).Concat(PackProfiles("keyboard")),
             ["mouseProfiles"] = Recipes.MOUSE.Select(r => (object)new { id = r.Id, name = r.Name }).Concat(PackProfiles("mouse")),
             ["mutedApps"] = muted.Order(StringComparer.OrdinalIgnoreCase), ["frontApp"] = frontApp,
+            ["launchAtLogin"] = LoginItem.IsOn,
+            ["muteHotkey"] = new { keyCode = MUTE_HOTKEY.KeyCode, modifiers = MUTE_HOTKEY.Modifiers },
             ["detectedKeys"] = knownKeys.Order(), ["detectedButtons"] = Array.Empty<int>(), // extra mouse buttons arrive as keys on Windows
         };
         foreach (var (k, v) in TrickState().Concat(MomentState())) state[k] = v;

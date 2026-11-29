@@ -13,8 +13,7 @@ extension AppDelegate {
     func fireTrick(_ trick: Trick) {
         runTrickAction(trick.action) { [weak self] in
             guard let self else { return }
-            self.settings.enabled.toggle()
-            self.pushState()
+            self.toggleSounds()
         }
         if isUIVisible { js("mech.trickFired('\(trick.trigger)', '\(trick.gesture.rawValue)')") } // ids come from our catalog
     }
