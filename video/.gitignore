@@ -1,0 +1,17 @@
+node_modules/
+# raw screencast frames + capture failure screenshot
+capture/raw/
+capture/failure.png
+# generated / copied media (rebuilt by `npm run build`)
+public/footage/
+public/audio/
+public/fonts/
+public/img/
+# the user's meme GIF/MP3 copies: never commit
+public/media/
+audio/vo-lines/*.wav
+audio/vo.wav
+src/generated/
+# final master is ~>25 MB: keep the web copy + poster only
+out/mechforall-demo.mp4
+out/.web-pass*

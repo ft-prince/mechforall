@@ -1,0 +1,32 @@
+{
+  "name": "mechforall-demo-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Product demo video for MechForAll: captured UI footage composed in Remotion.",
+  "scripts": {
+    "vo": "node audio/render-vo.mjs",
+    "capture": "node capture/capture.mjs",
+    "assets": "node scripts/prepare-assets.mjs",
+    "sfx": "node audio/render-sfx.mjs",
+    "tracks": "node audio/build-vo.mjs",
+    "studio": "remotion studio src/index.ts",
+    "stills": "node scripts/stills.mjs",
+    "render": "node scripts/render.mjs",
+    "typecheck": "tsc -p .",
+    "build": "npm run vo && npm run assets && npm run capture && npm run sfx && npm run tracks && npm run typecheck && npm run render && npm run web",
+    "rerender": "npm run tracks && npm run render && npm run web",
+    "web": "node scripts/export-web.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.547",
+    "@remotion/cli": "4.0.547",
+    "@remotion/gif": "4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "@types/react": "19.3.3",
+    "playwright": "1.56.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547",
+    "typescript": "7.0.2"
+  }
+}

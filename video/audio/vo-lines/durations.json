@@ -1,0 +1,16 @@
+{
+  "voice": "Aman (English (India))",
+  "rate": 188,
+  "durations": {
+    "intro": 1.611,
+    "type": 7.589,
+    "shop": 6.391,
+    "mouse": 3.595,
+    "mixer": 4.413,
+    "tricks": 5.872,
+    "deck": 2.206,
+    "paste": 0.975,
+    "stats": 4.13,
+    "outro": 3.681
+  }
+}
