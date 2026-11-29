@@ -29,7 +29,7 @@ let state = {
   frontApp: null,
   ...DEMO_STATE,
 }
-let ui = { tab: 'keyboard', filter: 'all' }
+let ui = { tab: 'keyboard', filter: 'all', mode: 'sounds', trigger: null, gesture: null, recording: false }
 const keyEls = new Map()
 let keyTimes = []
 let previewTimers = []
@@ -73,6 +73,10 @@ function buildKeyboard() {
   board.addEventListener('pointerdown', (e) => {
     const key = e.target.closest('.key')
     if (!key) return
+    if (ui.mode === 'tricks') {
+      if (key.classList.contains('trickable')) selectTrigger(`key.${key.dataset.code}`)
+      return
+    }
     held = Number(key.dataset.code)
     pressKey(held, true)
   })
@@ -369,6 +373,7 @@ function tickWpm() {
 function render() {
   renderHeader()
   renderShop()
+  renderTricks()
   renderMixer()
   renderCounts({})
   $('#permission').hidden = state.permission
@@ -445,6 +450,7 @@ buildKeyboard()
 buildMixer()
 bootDecor()
 bootInput()
+bootTricks()
 render()
 setInterval(tickWpm, 500)
 send('ready')

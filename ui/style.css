@@ -275,7 +275,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   box-shadow: 3px 3px 0 var(--ink);
   font-family: var(--hand);
   font-size: 19px;
-  line-height: 1.05;
+  line-height: 1.25;
   transform-origin: 100% 100%;
   transition: opacity 0.25s, transform 0.3s var(--spring);
 }

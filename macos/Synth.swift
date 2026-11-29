@@ -69,10 +69,10 @@ func synthesize(_ r: Recipe, keyClass cls: KeyClass, isDown: Bool, variant v: In
 
 // MARK: - Mouse
 
-enum MouseButton: String, CaseIterable { case left, right, middle }
+enum MouseButton: String, CaseIterable { case left, right, middle, back, forward }
 enum MouseSound { case click(MouseButton, isDown: Bool), scroll }
 
-private let BUTTON_PITCH: [MouseButton: Double] = [.left: 1, .right: 0.9, .middle: 0.8]
+private let BUTTON_PITCH: [MouseButton: Double] = [.left: 1, .right: 0.9, .middle: 0.8, .back: 0.85, .forward: 0.85] // side buttons sound like the middle
 private let SCROLL_PITCH = 1.5, SCROLL_DECAY = 0.35, SCROLL_LEVEL = 0.35
 
 func synthesize(_ r: Recipe, mouse sound: MouseSound, variant v: Int) -> [Float] {
@@ -203,6 +203,8 @@ func runSelfTest() -> Never {
     precondition((0...127).allSatisfy { (0..<VARIANTS_PER_CLASS).contains(variant(for: $0)) })
     precondition(Set((0...50).map(variant(for:))).count > 4, "key voices should vary")
     precondition(keyClass(for: 49) == .space && keyClass(for: 36) == .enter && keyClass(for: 0) == .normal)
-    print("selftest ok: \(RECIPES.count) keyboard + \(MOUSE_RECIPES.count) mouse profiles")
+    runGestureSelfTest()
+    runTrickValidationSelfTest()
+    print("selftest ok: \(RECIPES.count) keyboard + \(MOUSE_RECIPES.count) mouse profiles, gestures")
     exit(0)
 }

@@ -49,4 +49,21 @@ const DEMO_STATE = {
   ].map(([id, name, family]) => ({ id, name, family })),
   mouseProfiles: [['office', 'Office Click'], ['gamer', 'Gamer Optical'], ['silent', 'Silent Click'], ['bubble', 'Bubble Mouse']]
     .map(([id, name]) => ({ id, name })),
+  tricks: [],
+  tricksEnabled: true,
+  accessibility: true,
+  trickTriggers: [
+    ['mouse.middle', 'Middle button', 'mouse', ['click', 'double', 'hold']], ['mouse.back', 'Back button', 'mouse', ['click', 'double', 'hold']],
+    ['mouse.forward', 'Forward button', 'mouse', ['click', 'double', 'hold']], ['mouse.right', 'Right button', 'mouse', ['hold']],
+    ['key.54', 'Right ⌘', 'key', ['double', 'hold']], ['key.61', 'Right ⌥', 'key', ['double', 'hold']], ['key.60', 'Right ⇧', 'key', ['double', 'hold']],
+    ['key.62', 'Right ⌃', 'key', ['double', 'hold']], ['key.63', 'fn', 'key', ['double', 'hold']],
+  ].map(([id, name, device, gestures]) => ({ id, name, device, gestures })),
+  trickActions: [
+    ['missionControl', 'Mission Control', 'windows'], ['appExpose', 'App Exposé', 'windows'], ['showDesktop', 'Show Desktop', 'windows'],
+    ['back', 'Back (⌘[)', 'navigate'], ['forward', 'Forward (⌘])', 'navigate'], ['playPause', 'Play / Pause', 'media'],
+    ['nextTrack', 'Next Track', 'media'], ['prevTrack', 'Previous Track', 'media'], ['volumeUp', 'Volume Up', 'media'],
+    ['volumeDown', 'Volume Down', 'media'], ['mute', 'Mute', 'media'], ['copy', 'Copy', 'edit'], ['paste', 'Paste', 'edit'],
+    ['undo', 'Undo', 'edit'], ['screenshot', 'Screenshot (⇧⌘5)', 'edit'], ['lockScreen', 'Lock Screen (⌃⌘Q)', 'system'],
+    ['toggleSounds', 'Toggle MechForAll sounds', 'system'], ['openApp', 'Open App…', 'apps'], ['shortcut', 'Keyboard Shortcut…', 'apps'],
+  ].map(([kind, name, group]) => ({ kind, name, group })),
 }

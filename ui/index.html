@@ -5,6 +5,7 @@
   <title>MechForAll</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="parts.css">
+  <link rel="stylesheet" href="tricks.css">
 </head>
 <body>
   <!-- ticker band doubles as the window's drag strip; traffic lights sit on it -->
@@ -64,6 +65,8 @@
             <path class="mouse-body" d="M35 4 C 60 4, 66 30, 66 60 C 66 92, 52 106, 35 106 C 18 106, 4 92, 4 60 C 4 30, 10 4, 35 4 Z"/>
             <path class="mouse-btn" data-button="left" d="M35 4 C 12 4, 4 28, 4 46 L 35 46 Z"/>
             <path class="mouse-btn" data-button="right" d="M35 4 C 58 4, 66 28, 66 46 L 35 46 Z"/>
+            <rect class="mouse-btn side" data-button="forward" x="-2" y="50" width="9" height="15" rx="4"/>
+            <rect class="mouse-btn side" data-button="back" x="-2" y="68" width="9" height="15" rx="4"/>
             <g class="mouse-wheel" data-button="middle">
               <rect x="30" y="14" width="10" height="20" rx="5"/>
               <g class="wheel-ridges" id="wheel"><path d="M31 18 H39 M31 22 H39 M31 26 H39 M31 30 H39 M31 34 H39 M31 14 H39"/></g>
@@ -71,6 +74,7 @@
           </svg>
         </div>
 
+        <p class="trick-hint hand">click a lilac button to teach it a trick ✦</p>
         <p class="any-board hand">fits any board: keychron, logitech, the laptop one, that $9 one…</p>
         <div class="pops" id="pops" aria-hidden="true"></div>
 
@@ -94,7 +98,12 @@
       </div>
     </section>
 
-    <aside class="shop" aria-label="Sound shop">
+    <aside class="shop-wrap">
+     <div class="folder-tabs" role="tablist" aria-label="Mode">
+      <button role="tab" type="button" data-mode="sounds" aria-selected="true">sounds</button>
+      <button role="tab" type="button" data-mode="tricks" aria-selected="false">tricks <span aria-hidden="true">✦</span></button>
+     </div>
+     <div class="shop" aria-label="Sound shop" id="sound-pane">
       <div class="shop-head">
         <h2>sound shop</h2>
         <div class="seg" role="tablist" aria-label="Device">
@@ -104,6 +113,25 @@
       </div>
       <div class="chips" id="chips" role="group" aria-label="Filter by feel"></div>
       <ul class="cards" id="cards"></ul>
+     </div>
+
+     <div class="shop trick-pane" id="trick-pane" aria-label="Trick shop" hidden>
+      <div class="shop-head">
+        <h2>trick shop</h2>
+        <label class="switch-label"><span>on</span><span class="switch"><input type="checkbox" id="tricks-on" role="switch" checked aria-label="Tricks on"><i aria-hidden="true"></i></span></label>
+      </div>
+      <div class="trick-perm" id="trick-perm" hidden>
+        <b>one more OK, please</b>
+        <p>Tricks press shortcuts for you, so macOS wants <u>Accessibility</u> on for MechForAll too.</p>
+        <button class="chunky" id="grant-ax" type="button">open settings →</button>
+      </div>
+      <div class="chips" id="trigger-chips" role="group" aria-label="Pick a button"></div>
+      <div class="trick-body" id="trick-body">
+        <p class="trick-empty hand" id="trick-empty">← pick a lilac button on the desk (or a chip above), then teach it a trick.</p>
+        <ul class="slots" id="slots"></ul>
+        <div class="picker" id="picker"></div>
+      </div>
+     </div>
     </aside>
 
     <footer class="mixer">
@@ -139,6 +167,7 @@
   <script src="data.js"></script>
   <script src="effects.js"></script>
   <script src="mascot.js"></script>
+  <script src="tricks.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

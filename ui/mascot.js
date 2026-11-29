@@ -119,5 +119,5 @@ function createMascot(svg, bubble) {
   say(LINES.hello, { force: true, ms: HELLO_MS })
   blinkLoop()
   idleLoop()
-  return { onKey, onMouse, setQuiet, lines: LINES }
+  return { onKey, onMouse, setQuiet, say, lines: LINES }
 }

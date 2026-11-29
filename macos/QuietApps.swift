@@ -36,7 +36,7 @@ func appList(muted: Set<String>) -> [[String: Any]] {
     return rows.sorted { ($0["name"] as! String).localizedCaseInsensitiveCompare($1["name"] as! String) == .orderedAscending }
 }
 
-private func iconDataURL(_ image: NSImage?) -> String {
+func iconDataURL(_ image: NSImage?) -> String {
     guard let image, let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: ICON_SIZE, pixelsHigh: ICON_SIZE, bitsPerSample: 8,
                                                  samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                                                  bytesPerRow: 0, bitsPerPixel: 0) else { return "" }

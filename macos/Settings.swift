@@ -41,6 +41,21 @@ final class Settings {
         if MOUSE_RECIPES.contains(where: { $0.id == id }) { d.set(id, forKey: "mouseProfile") }
     }
 
+    var tricksEnabled: Bool {
+        get { d.object(forKey: "tricksEnabled") as? Bool ?? true }
+        set { d.set(newValue, forKey: "tricksEnabled") }
+    }
+    /// One trick per trigger+gesture. Stored as JSON; unreadable data means "no tricks", never a crash.
+    var tricks: [Trick] {
+        get { d.data(forKey: "tricks").flatMap { try? JSONDecoder().decode([Trick].self, from: $0) } ?? [] }
+        set {
+            do { d.set(try JSONEncoder().encode(newValue), forKey: "tricks") } catch { NSLog("MechForAll: couldn't save tricks: \(error)") }
+        }
+    }
+    func setTrick(_ trick: Trick?, trigger: String, gesture: Gesture) {
+        tricks = tricks.filter { !($0.trigger == trigger && $0.gesture == gesture) } + (trick.map { [$0] } ?? [])
+    }
+
     var mutedApps: Set<String> { Set(d.stringArray(forKey: "mutedApps") ?? []) }
     func setApp(_ bundleId: String, muted: Bool) {
         guard isValidBundleId(bundleId) else { return }

@@ -17,12 +17,13 @@ final class DragWebView: WKWebView {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate, WKScriptMessageHandler {
-    private var window: NSWindow!
+    var window: NSWindow!
     private var webView: WKWebView!
     private var statusItem: NSStatusItem!
     private let sound = SoundEngine()
     private let tap = InputTap()
-    private let settings = Settings()
+    let settings = Settings()
+    let tricks = TrickEngine()
     private let front = FrontApp()
     private var keyCount = 0
     private var clickCount = 0
@@ -36,6 +37,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         tap.onKey = { [weak self] code, down in self?.keyEvent(code, isDown: down, echo: true) }
         tap.onMouse = { [weak self] button, down in self?.mouseEvent(button, isDown: down, echo: true) }
         tap.onScroll = { [weak self] dir in self?.scrollEvent(dir, echo: true) }
+        tap.filter = { [weak self] event in self?.tricks.handle(event) ?? false }
+        tricks.onFire = { [weak self] trick in self?.fireTrick(trick) }
+        tricks.onRecorded = { [weak self] code, mods in self?.pushJSON("recorded", ["keyCode": code, "modifiers": mods]) }
+        configureTricks()
         front.onChange = { [weak self] in self?.pushState() }
         startTapWhenPermitted()
         NSApp.activate(ignoringOtherApps: true)
@@ -52,27 +57,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private var canHearKeys = false
+    private(set) var canControl = false // Accessibility: tricks may swallow / post events
 
     /// Mouse events flow without permission, keys don't: keep checking until macOS says keys are allowed.
     private func startTapWhenPermitted() {
         if !InputTap.canHearKeys { CGRequestListenEventAccess() } // registers us in Input Monitoring + prompts once
         _ = tap.start()
         canHearKeys = InputTap.canHearKeys
+        canControl = InputTap.canControl
+        tricks.canSwallow = tap.isActive
         pushState()
         Timer.scheduledTimer(withTimeInterval: PERMISSION_RETRY_SECONDS, repeats: true) { [weak self] _ in self?.recheckPermission() }
     }
 
     private func recheckPermission() {
-        let granted = InputTap.canHearKeys
-        guard granted != canHearKeys || !tap.isRunning else { return }
+        let granted = InputTap.canHearKeys, trusted = InputTap.canControl
+        guard granted != canHearKeys || trusted != canControl || !tap.isRunning else { return }
         canHearKeys = granted
-        _ = tap.restart() // a tap created before the grant may keep missing keys
+        canControl = trusted
+        _ = tap.restart() // a tap created before the grant may keep missing keys; trust decides active vs listen-only
+        tricks.canSwallow = tap.isActive
         pushState()
     }
 
     // MARK: input -> sound
 
-    private var isUIVisible: Bool { window.isVisible && window.occlusionState.contains(.visible) }
+    var isUIVisible: Bool { window.isVisible && window.occlusionState.contains(.visible) }
     private var isQuietHere: Bool { front.currentBundleId.map(settings.mutedApps.contains) ?? false }
     private func canPlay(mouse: Bool) -> Bool { settings.enabled && (!mouse || settings.mouseEnabled) && !isQuietHere }
 
@@ -140,25 +150,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             NSWorkspace.shared.open(INPUT_MONITORING_URL)
             return
         case "openPortfolio": NSWorkspace.shared.open(PORTFOLIO_URL); return
-        default: NSLog("MechForAll: unknown bridge command \(cmd)"); return
+        default:
+            guard let changed = handleTrickCommand(cmd, body) else { NSLog("MechForAll: unknown bridge command \(cmd)"); return }
+            if !changed { return }
         }
         pushState()
     }
 
     // MARK: native -> JS
 
-    private func js(_ call: String) {
+    func js(_ call: String) {
         webView?.evaluateJavaScript("window.mech && \(call)")
     }
 
-    private func pushJSON(_ fn: String, _ value: Any) {
+    func pushJSON(_ fn: String, _ value: Any) {
         guard let data = try? JSONSerialization.data(withJSONObject: value), let json = String(data: data, encoding: .utf8) else { return }
         js("mech.\(fn)(\(json))")
     }
 
     private func pushApps() { pushJSON("apps", appList(muted: settings.mutedApps)) }
 
-    private func pushState() {
+    func pushState() {
         let muted = settings.mutedApps
         let other = front.lastOther
         let frontApp: Any = other.map { app -> [String: Any] in
@@ -173,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             "keyboardProfiles": RECIPES.map { ["id": $0.id, "name": $0.name, "family": $0.family] },
             "mouseProfiles": MOUSE_RECIPES.map { ["id": $0.id, "name": $0.name] },
             "mutedApps": muted.sorted(), "frontApp": frontApp,
-        ] as [String: Any])
+        ].merging(trickState()) { a, _ in a })
         statusItem?.button?.appearsDisabled = !settings.enabled
     }
 
@@ -255,6 +267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.removeAllItems()
         menu.addItem(item("Sounds On", #selector(toggleEnabled), on: settings.enabled))
         menu.addItem(item("Mouse Sounds", #selector(toggleMouse), on: settings.mouseEnabled))
+        menu.addItem(item("Tricks On", #selector(toggleTricks), on: settings.tricksEnabled))
         if let app = front.lastOther, let id = app.bundleIdentifier {
             menu.addItem(item("Mute in \(app.localizedName ?? id)", #selector(toggleMuteApp(_:)), on: settings.mutedApps.contains(id), value: id))
         }
@@ -268,6 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func toggleEnabled() { settings.enabled.toggle(); pushState() }
     @objc private func toggleMouse() { settings.mouseEnabled.toggle(); pushState() }
+    @objc private func toggleTricks() { settings.tricksEnabled.toggle(); configureTricks(); pushState() }
     @objc private func toggleMuteApp(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         settings.setApp(id, muted: !settings.mutedApps.contains(id))
