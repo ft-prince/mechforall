@@ -71,7 +71,7 @@ function bootMemeDeck() {
     lastAt = now
     showMeme()
   }
-  addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.code === 'KeyC') trigger() })
+  addEventListener('keydown', (e) => { if (!e.repeat && (e.metaKey || e.ctrlKey) && e.code === 'KeyC') trigger() })
   addEventListener('copy', trigger)
   document.querySelector('#fake-copy').addEventListener('click', (e) => { e.stopPropagation(); trigger() })
 }

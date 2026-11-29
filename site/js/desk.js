@@ -278,10 +278,14 @@ function bootInput() {
     if (deskVisible && SCROLL_KEYS.has(e.code) && !e.metaKey && !e.ctrlKey) e.preventDefault() // play, don't scroll
     keyEvent(mac, true)
   })
+  // macOS browsers swallow other keys' keyup while ⌘ is held, and blur drops them all: release what's still down.
+  const releaseAll = () => desk.els.forEach((els, mac) => { if (els.some((el) => el.classList.contains('down'))) keyEvent(mac, false) })
   addEventListener('keyup', (e) => {
     const mac = desk.byDom.get(e.code)
     if (mac !== undefined) keyEvent(mac, false)
+    if (e.key === 'Meta') releaseAll()
   })
+  addEventListener('blur', releaseAll)
   const BUTTONS = ['left', 'middle', 'right']
   addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' && !e.target.closest('#mouse')) { unlock(); return }

@@ -157,6 +157,10 @@ function renderShop() {
   $('#kb-n').textContent = state.keyboardProfiles.length
   $('#ms-n').textContent = state.mouseProfiles.length
 
+  const families = new Set(state.keyboardProfiles.map((p) => p.family))
+  if (ui.filter !== 'all' && !families.has(ui.filter)) ui = { ...ui, filter: 'all' }
+  const selectedFamily = state.keyboardProfiles.find((p) => p.id === state.keyboardProfile)?.family
+  if (ui.tab === 'keyboard' && ui.filter !== 'all' && selectedFamily === 'custom' && ui.filter !== 'custom') ui = { ...ui, filter: 'all' }
   const list = profilesForTab()
   const signature = `${ui.tab}|${ui.filter}|${list.map((p) => p.id + p.name).join()}`
   if (signature !== shopSignature) {
@@ -202,17 +206,16 @@ function cardFor(profile, i) {
     <span class="card-meta"><span class="card-family">${family.label}</span><svg viewBox="0 0 46 16" aria-hidden="true"><path d="${family.wave}"/></svg></span>`
   card.querySelector('.card-name').textContent = profile.name // names come from native: never innerHTML
   card.addEventListener('click', () => pickProfile(profile.id))
-  if (profile.custom) card.append(removeButton(profile))
   li.append(card)
+  if (profile.custom) li.append(removeButton(profile))
   return li
 }
 
 /** Two-step delete so a stray click can't nuke a pack. */
 function removeButton(profile) {
-  const btn = document.createElement('span')
+  const btn = document.createElement('button')
+  btn.type = 'button'
   btn.className = 'card-remove'
-  btn.setAttribute('role', 'button')
-  btn.tabIndex = 0
   btn.textContent = 'remove'
   btn.setAttribute('aria-label', `Remove ${profile.name}`)
   btn.addEventListener('click', (e) => {
@@ -358,6 +361,7 @@ function renderMixer() {
 
 function renderApps(apps) {
   const list = $('#apps')
+  const focusedId = document.activeElement?.closest?.('.app-row')?.dataset.bundleId
   if (!apps.length) {
     list.innerHTML = '<li class="apps-empty hand">no apps running? suspicious.</li>'
     return
@@ -365,6 +369,7 @@ function renderApps(apps) {
   list.replaceChildren(...apps.map((app) => {
     const li = document.createElement('li')
     li.className = `app-row${app.muted ? ' is-muted' : ''}`
+    li.dataset.bundleId = app.bundleId
     const icon = app.icon?.startsWith('data:image/png;base64,') ? document.createElement('img') : document.createElement('i')
     if (icon.tagName === 'IMG') { icon.src = app.icon; icon.alt = '' } else { icon.className = 'app-initial'; icon.textContent = (app.name[0] ?? '?').toUpperCase() }
     const name = document.createElement('span')
@@ -382,6 +387,7 @@ function renderApps(apps) {
     li.append(icon, name, toggle)
     return li
   }))
+  if (focusedId) [...list.querySelectorAll('.app-row')].find((r) => r.dataset.bundleId === focusedId)?.querySelector('input')?.focus()
 }
 
 // ---------- stats ----------
@@ -455,7 +461,10 @@ function bootInput() {
 
   if (isApp) {
     // Native already hears every key; stop WebKit beeping at unhandled ones. Keep ⌘ shortcuts.
-    document.addEventListener('keydown', (e) => { if (!e.metaKey && !e.target.closest?.('input, dialog')) e.preventDefault() })
+    document.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.key === 'Tab' || e.key === 'Escape' || e.target.closest?.('button, [role="button"], input, label, dialog')) return
+      e.preventDefault()
+    })
     return
   }
   bootBrowserDemo()

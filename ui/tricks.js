@@ -12,6 +12,12 @@ const GESTURE_ICONS = {
   hold: '<circle cx="7" cy="10" r="4"/><rect x="11" y="8" width="17" height="4" rx="2"/>',
 }
 
+/** Leave any shortcut recording, in the UI *and* natively (native would otherwise eat the next key). */
+function stopRecording() {
+  if (ui.recording || ui.recordingMoment) send('cancelRecord')
+  ui = { ...ui, recording: false, recordingMoment: false }
+}
+
 function triggerEl(id) {
   if (id.startsWith('key.')) return keyEls.get(Number(id.slice(4)))?.[0] ?? null
   const button = id.slice('mouse.'.length)
@@ -101,10 +107,10 @@ function renderSlots() {
     const action = li.querySelector('.slot-action')
     action.textContent = actionLabel(trick?.action)
     action.classList.toggle('is-empty', !trick)
-    li.querySelector('.slot-main').addEventListener('click', () => { ui = { ...ui, gesture: g, recording: false }; renderTricks() })
+    li.querySelector('.slot-main').addEventListener('click', () => { stopRecording(); ui = { ...ui, gesture: g }; renderTricks() })
     const test = li.querySelector('.slot-test')
     test.hidden = !trick
-    test.addEventListener('click', () => { send('testTrick', { trigger: trigger.id, gesture: g }); window.mech.trickFired(trigger.id, g) })
+    test.addEventListener('click', () => { send('testTrick', { trigger: trigger.id, gesture: g }); if (!isApp) window.mech.trickFired(trigger.id, g) })
     return li
   }))
 }
@@ -114,7 +120,7 @@ function renderPicker() {
   if (!ui.trigger || !ui.gesture) { picker.replaceChildren(); return }
   if (ui.recording) {
     picker.innerHTML = '<div class="recording">press your shortcut… <button type="button">cancel</button></div>'
-    picker.querySelector('button').addEventListener('click', () => { send('cancelRecord'); ui = { ...ui, recording: false }; renderTricks() })
+    picker.querySelector('button').addEventListener('click', () => { stopRecording(); renderTricks() })
     return
   }
   const current = trickFor(ui.trigger, ui.gesture)?.action.kind ?? 'none'
@@ -160,16 +166,19 @@ function zoomTo(id) {
   const rig = $('.rig')
   const el = id && triggerEl(id)
   if (!el) { zoomOut(); return }
-  rig.style.transform = 'none' // measure at rest, then fly
+  // Work in the rig's un-zoomed space using its *current* (possibly mid-flight) matrix,
+  // so hopping between buttons flies directly from wherever the camera is now.
+  const m = new DOMMatrix(getComputedStyle(rig).transform === 'none' ? undefined : getComputedStyle(rig).transform)
   const desk = $('.desk').getBoundingClientRect()
   const r = rig.getBoundingClientRect()
   const t = el.getBoundingClientRect()
+  const restLeft = r.left - m.e
+  const restTop = r.top - m.f
+  const cx = (t.left + t.width / 2 - r.left) / m.a
+  const cy = (t.top + t.height / 2 - r.top) / m.d
   const scale = id.startsWith('mouse.') ? ZOOM.mouse : ZOOM.key
-  const cx = t.left + t.width / 2 - r.left
-  const cy = t.top + t.height / 2 - r.top
-  const dx = desk.left + desk.width / 2 - r.left - cx * scale
-  const dy = desk.top + desk.height * 0.46 - r.top - cy * scale
-  void rig.offsetWidth
+  const dx = desk.left + desk.width / 2 - restLeft - cx * scale
+  const dy = desk.top + desk.height * 0.46 - restTop - cy * scale
   rig.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`
   $('.desk').classList.add('is-zoomed')
 }
@@ -182,7 +191,8 @@ function zoomOut() {
 function selectTrigger(id) {
   const trigger = triggerById(id)
   if (!trigger) return
-  ui = { ...ui, mode: 'tricks', trigger: id, gesture: trigger.gestures[0], recording: false }
+  stopRecording()
+  ui = { ...ui, mode: 'tricks', trigger: id, gesture: trigger.gestures[0] }
   renderTricks()
   zoomTo(id)
   mascot.say(`what should ${trigger.name.toLowerCase()} do?`, { force: true })
@@ -222,7 +232,8 @@ function celebrate(trigger, word) {
 function bootTricks() {
   for (const tab of document.querySelectorAll('.folder-tabs [role="tab"]')) {
     tab.addEventListener('click', () => {
-      ui = { ...ui, mode: tab.dataset.mode, recording: false }
+      stopRecording()
+      ui = { ...ui, mode: tab.dataset.mode }
       renderTricks()
       if (ui.mode === 'tricks' && ui.trigger) zoomTo(ui.trigger); else zoomOut()
       if (ui.mode === 'tricks' && !ui.trigger) mascot.say('click a lilac button ✦', { force: true })
@@ -237,10 +248,11 @@ function bootTricks() {
     send('setTricksEnabled', { value: state.tricksEnabled })
   })
   $('#grant-ax').addEventListener('click', () => send('openAccessibility'))
-  $('#zoom-out').addEventListener('click', () => { ui = { ...ui, trigger: null, gesture: null }; zoomOut(); renderTricks() })
+  $('#zoom-out').addEventListener('click', () => { stopRecording(); ui = { ...ui, trigger: null, gesture: null }; zoomOut(); renderTricks() })
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !$('.desk').classList.contains('is-zoomed')) return
-    ui = { ...ui, trigger: null, gesture: null, recording: false }
+    stopRecording()
+    ui = { ...ui, trigger: null, gesture: null }
     zoomOut()
     renderTricks()
   })

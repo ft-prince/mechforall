@@ -56,7 +56,7 @@ function momentEl(m) {
     send('setMomentEnabled', { id: m.id, value: toggle.checked })
     li.classList.toggle('is-off', !toggle.checked)
   })
-  li.querySelector('[data-act="test"]').addEventListener('click', () => { send('testMoment', { id: m.id }); window.mech.momentFired(m.id) })
+  li.querySelector('[data-act="test"]').addEventListener('click', () => { send('testMoment', { id: m.id }); if (!isApp) window.mech.momentFired(m.id) })
   li.querySelector('[data-act="edit"]').addEventListener('click', () => { draft = { ...m }; renderDeck() })
   return li
 }
@@ -120,8 +120,7 @@ function editorEl() {
 }
 
 function closeEditor() {
-  if (ui.recordingMoment) send('cancelRecord')
-  ui = { ...ui, recordingMoment: false }
+  stopRecording()
   draft = null
   renderDeck()
 }

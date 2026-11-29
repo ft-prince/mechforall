@@ -193,7 +193,7 @@ const Sound = (() => {
       room.gain.value = 0.12
       room.connect(verb).connect(master)
     }
-    if (ctx.state === 'suspended') ctx.resume()
+    if (ctx.state !== 'running') ctx.resume() // also recovers iOS Safari's 'interrupted' state after calls / app switches
     return true
   }
 
@@ -208,8 +208,13 @@ const Sound = (() => {
   }
 
   /** pan -1..1, wobble = max pitch drift (0.03 = ±3%) */
-  function play(key, makeSamples, { pan = 0, wobble = 0.03, gain = 1 } = {}) {
-    if (!ctx || ctx.state !== 'running') return
+  function play(key, makeSamples, opts = {}) {
+    if (!ctx) return
+    if (ctx.state !== 'running') { ctx.resume().then(() => start(key, makeSamples, opts)).catch(() => {}); return } // first sound after unlock isn't lost
+    start(key, makeSamples, opts)
+  }
+
+  function start(key, makeSamples, { pan = 0, wobble = 0.03, gain = 1 } = {}) {
     const src = ctx.createBufferSource()
     src.buffer = bufferFor(key, makeSamples)
     src.playbackRate.value = 1 + (Math.random() * 2 - 1) * wobble
