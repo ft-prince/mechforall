@@ -1,6 +1,6 @@
 'use strict'
 // Meme deck: shortcut → your sound + a card sliding in at the screen's right edge (native draws the real one).
-// Uses globals from app.js / tricks.js (state, ui, send, $, keyLabel, MOD_SYMBOLS) at call time.
+// Uses globals from app.js / tricks.js (state, ui, send, $, keyLabel, MOD_SYMBOLS, COMBO_JOIN) at call time.
 
 const CAPTION_MAX = 60
 const MINI_CARD_MS = 2200
@@ -14,11 +14,12 @@ const comboKeys = (m) => [
 function keycapsEl(m) {
   const span = document.createElement('span')
   span.className = 'keycaps'
-  for (const k of comboKeys(m)) {
+  comboKeys(m).forEach((k, i) => {
+    if (i > 0 && COMBO_JOIN) span.append(COMBO_JOIN)
     const cap = document.createElement('kbd')
     cap.textContent = k
     span.append(cap)
-  }
+  })
   return span
 }
 

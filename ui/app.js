@@ -1,8 +1,9 @@
 'use strict'
-// Talks to the native shell via window.webkit.messageHandlers.mech (contract: see README).
-// Opened in a plain browser it runs as a silent visual demo.
+// Talks to the native shell via window.webkit.messageHandlers.mech (macOS) or window.chrome.webview (Windows),
+// same commands either way (contract: see README). Opened in a plain browser it runs as a silent visual demo.
 
 const bridge = window.webkit?.messageHandlers?.mech
+  ?? (IS_WINDOWS ? { postMessage: (message) => window.chrome.webview.postMessage(message) } : undefined)
 const isApp = Boolean(bridge)
 const send = (cmd, data = {}) => bridge?.postMessage({ cmd, ...data })
 const $ = (sel) => document.querySelector(sel)
@@ -441,6 +442,7 @@ window.mech = {
 // ---------- boot ----------
 
 function bootDecor() {
+  document.documentElement.classList.toggle('win', IS_WINDOWS)
   const items = TICKER_TEXT.map((t) => `<span>✦ ${t}</span>`).join('')
   $('#ticker').innerHTML = items + items // doubled so the loop is seamless
 }
@@ -460,9 +462,9 @@ function bootInput() {
   })
 
   if (isApp) {
-    // Native already hears every key; stop WebKit beeping at unhandled ones. Keep ⌘ shortcuts.
+    // Native already hears every key; stop the web view beeping at unhandled ones. Keep ⌘ / Ctrl shortcuts.
     document.addEventListener('keydown', (e) => {
-      if (e.metaKey || e.key === 'Tab' || e.key === 'Escape' || e.target.closest?.('button, [role="button"], input, label, dialog')) return
+      if (e.metaKey || (IS_WINDOWS && e.ctrlKey) || e.key === 'Tab' || e.key === 'Escape' || e.target.closest?.('button, [role="button"], input, label, dialog')) return
       e.preventDefault()
     })
     return

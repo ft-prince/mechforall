@@ -1,0 +1,293 @@
+// The window (WebView2 showing ../ui, the same UI as macOS), the tray icon, and input → sound.
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace MechForAll;
+
+sealed partial class MainForm : Form
+{
+    static readonly Size WINDOW_SIZE = new(1040, 700);
+    static readonly Color MAT_COLOR = Color.FromArgb(0x1d, 0x4a, 0x42);
+    const string UI_HOST = "app.mechforall"; // virtual host the ui folder is served from (never hits the network)
+    const string PORTFOLIO_URL = "https://ftprince.in";
+    const int WATCHDOG_MS = 5000;           // how often we check that Windows didn't silently drop our hooks
+    const uint HOOK_SILENCE_GRACE_MS = 2000; // input newer than the hook's last event by this much = hooks are dead
+
+    readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = MAT_COLOR };
+    readonly NotifyIcon tray = new();
+    readonly SoundEngine sound = new();
+    readonly PackLibrary packs = new();
+    readonly MemeDeck deck = new();
+    readonly InputHook hook = new();
+    readonly Settings settings = new();
+    readonly TrickEngine tricks = new();
+    readonly FrontApp front = new();
+    readonly MomentThrottle momentThrottle = new();
+    readonly Dictionary<string, string> momentPreviews = [];
+    Moment[] moments;
+    readonly System.Windows.Forms.Timer watchdog = new() { Interval = WATCHDOG_MS };
+    readonly HashSet<string> pickedApps = new(StringComparer.OrdinalIgnoreCase); // openApp tricks may only use exes the user picked
+    int keyCount, clickCount;
+    bool quitting;
+
+    public MainForm()
+    {
+        Text = "MechForAll";
+        ClientSize = WINDOW_SIZE;
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        MaximizeBox = false;
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = MAT_COLOR;
+        Icon = AppIcon();
+        Controls.Add(web);
+
+        moments = settings.Moments;
+        sound.Room = settings.Room;
+        var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("MainForm must be created on the UI thread");
+        void Post(Action action) => ui.Post(_ => action(), null);
+        hook.Post = Post;
+        tricks.Post = Post;
+        pickedApps.UnionWith(settings.Tricks.Select(t => t.Action.Path).OfType<string>());
+        hook.OnKey = (code, down) => KeyEvent(code, down, echo: true);
+        hook.OnMouse = (button, down) => MouseEvent(button, down, echo: true);
+        hook.OnScroll = dir => ScrollEvent(dir, echo: true);
+        hook.OnKeyCombo = KeyCombo;
+        hook.Filter = e => tricks.Handle(e);
+        tricks.OnFire = FireTrick;
+        tricks.OnRecorded = (code, mods) => PushJson("recorded", new { keyCode = code, modifiers = mods });
+        ConfigureTricks();
+        front.OnChange = () => { if (IsUIVisible) PushState(); };
+        hook.Start();
+        watchdog.Tick += (_, _) => CheckHooks();
+        watchdog.Start();
+        Microsoft.Win32.SystemEvents.SessionSwitch += (_, _) => hook.ResetHeld(); // Win+L / user switch eats key-ups
+        WarmVoices();
+        BuildTray();
+        _ = InitWebAsync();
+    }
+
+    static Icon AppIcon()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "AppIcon.ico");
+        return File.Exists(path) ? new Icon(path) : Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
+    }
+
+    // ---------- window ----------
+
+    async Task InitWebAsync()
+    {
+        try
+        {
+            var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MechForAll", "WebView2");
+            var env = await CoreWebView2Environment.CreateAsync(null, dataDir);
+            await web.EnsureCoreWebView2Async(env);
+        }
+        catch (Exception e) when (e is WebView2RuntimeNotFoundException or System.Runtime.InteropServices.COMException)
+        {
+            Log.Warn("WebView2 unavailable: " + e.Message);
+            MessageBox.Show("MechForAll needs the Microsoft Edge WebView2 Runtime (built into Windows 11).\nInstall it from go.microsoft.com/fwlink/p/?LinkId=2124703, then open MechForAll again.",
+                            "MechForAll", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var core = web.CoreWebView2;
+        var s = core.Settings;
+        s.AreDefaultContextMenusEnabled = false;
+        s.AreBrowserAcceleratorKeysEnabled = false; // no F5 reload / Ctrl+F find inside the app
+        s.IsZoomControlEnabled = false;
+        s.IsStatusBarEnabled = false;
+#if !DEBUG
+        s.AreDevToolsEnabled = false;
+#endif
+        var uiDir = Path.Combine(AppContext.BaseDirectory, "ui");
+        if (!File.Exists(Path.Combine(uiDir, "index.html")))
+        {
+            MessageBox.Show("The ui folder is missing next to MechForAll.exe. Re-extract the zip.", "MechForAll", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        core.SetVirtualHostNameToFolderMapping(UI_HOST, uiDir, CoreWebView2HostResourceAccessKind.DenyCors);
+        core.NewWindowRequested += (_, e) => e.Handled = true; // links never open browser windows inside the app
+        core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith($"https://{UI_HOST}/")) e.Cancel = true; };
+        core.WebMessageReceived += (_, e) => OnMessage(e.WebMessageAsJson);
+        core.Navigate($"https://{UI_HOST}/index.html");
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        int color = MAT_COLOR.R | MAT_COLOR.G << 8 | MAT_COLOR.B << 16, dark = 1; // COLORREF is 0x00BBGGRR
+        Native.DwmSetWindowAttribute(Handle, Native.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+        Native.DwmSetWindowAttribute(Handle, Native.DWMWA_CAPTION_COLOR, ref color, sizeof(int)); // Windows 11; ignored on 10
+    }
+
+    /// Closing the window keeps clacking from the tray, like the macOS menu bar app.
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!quitting && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            Hide();
+            return;
+        }
+        base.OnFormClosing(e);
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (IsUIVisible) PushState(); // refresh counters after being hidden
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (IsUIVisible) PushState();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { watchdog.Dispose(); hook.Dispose(); sound.Dispose(); tray.Dispose(); }
+        base.Dispose(disposing);
+    }
+
+    void ShowMain()
+    {
+        Show();
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
+    void Quit()
+    {
+        quitting = true;
+        tray.Visible = false;
+        Application.Exit();
+    }
+
+    /// Windows removes a low-level hook that ever answers too slowly, without telling anyone. If the system saw
+    /// input that our hooks didn't, put them back (macOS re-enables its tap on tapDisabledByTimeout the same way).
+    void CheckHooks()
+    {
+        var info = new Native.LASTINPUTINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Native.LASTINPUTINFO>() };
+        if (!Native.GetLastInputInfo(ref info) || unchecked(info.dwTime - hook.LastEventTick) < HOOK_SILENCE_GRACE_MS
+            || (int)unchecked(info.dwTime - hook.LastEventTick) < 0) return;
+        Log.Warn("input hooks went quiet, reinstalling");
+        hook.Restart();
+    }
+
+    bool IsUIVisible => Visible && WindowState != FormWindowState.Minimized;
+    bool IsQuietHere => front.CurrentId is { } id && settings.MutedApps.Contains(id);
+    bool CanPlay(bool mouse) => settings.Enabled && (!mouse || settings.MouseEnabled) && !IsQuietHere;
+
+    // ---------- input → sound ----------
+
+    void KeyEvent(int code, bool isDown, bool echo)
+    {
+        if (isDown) keyCount++;
+        if (CanPlay(mouse: false) && !PlayKeyboardPack(code, isDown))
+        {
+            var r = settings.KeyboardProfile;
+            var cls = Synth.KeyClassFor(code);
+            int v = Synth.Variant(code);
+            sound.Play(KeySoundKey(r, cls, isDown, v), (float)settings.KeyboardVolume, (float)settings.PitchWobble, Realism.KeyPan(code),
+                       () => Synth.Key(r, cls, isDown, v));
+        }
+        if (echo && IsUIVisible) Js($"mech.key({code}, {(isDown ? "true" : "false")}, {keyCount})");
+    }
+
+    void MouseEvent(MouseButton button, bool isDown, bool echo)
+    {
+        if (isDown) clickCount++;
+        PlayMouse(MouseSound.Click(button, isDown), $"{button}/{isDown}");
+        if (echo && IsUIVisible) Js($"mech.mouse('{ButtonName(button)}', {(isDown ? "true" : "false")}, {clickCount})");
+    }
+
+    void ScrollEvent(int direction, bool echo)
+    {
+        PlayMouse(MouseSound.Scroll, "scroll");
+        if (echo && IsUIVisible) Js($"mech.scroll({direction})");
+    }
+
+    void PlayMouse(MouseSound s, string key)
+    {
+        if (!CanPlay(mouse: true)) return;
+        var r = settings.MouseProfile;
+        int v = Random.Shared.Next(Synth.MOUSE_VARIANTS);
+        if (PlayMousePack(s, v)) return;
+        sound.Play(MouseSoundKey(r, key, v), (float)settings.MouseVolume, (float)settings.PitchWobble, Realism.MOUSE_PAN, () => Synth.Mouse(r, s, v));
+    }
+
+    static string KeySoundKey(Recipe r, KeyClass cls, bool isDown, int v) => $"k/{r.Id}/{cls}/{isDown}/{v}";
+    static string MouseSoundKey(Recipe r, string key, int v) => $"m/{r.Id}/{key}/{v}";
+
+    /// Pre-render the selected voices off the UI thread (every key class × press/release × variant, every mouse sound).
+    void WarmVoices()
+    {
+        var k = settings.KeyboardProfile;
+        var m = settings.MouseProfile;
+        bool[] downUp = [true, false];
+        var keys = Enum.GetValues<KeyClass>().SelectMany(cls => downUp.SelectMany(down => Enumerable.Range(0, Synth.VARIANTS_PER_CLASS)
+            .Select(v => (KeySoundKey(k, cls, down, v), (Func<float[]>)(() => Synth.Key(k, cls, down, v))))));
+        var clicks = Enum.GetValues<MouseButton>().SelectMany(b => downUp.SelectMany(down => Enumerable.Range(0, Synth.MOUSE_VARIANTS)
+            .Select(v => (MouseSoundKey(m, $"{b}/{down}", v), (Func<float[]>)(() => Synth.Mouse(m, MouseSound.Click(b, down), v))))));
+        var scrolls = Enumerable.Range(0, Synth.MOUSE_VARIANTS).Select(v => (MouseSoundKey(m, "scroll", v), (Func<float[]>)(() => Synth.Mouse(m, MouseSound.Scroll, v))));
+        sound.Warm(keys.Concat(clicks).Concat(scrolls).ToArray());
+    }
+
+    static string ButtonName(MouseButton b) => b.ToString().ToLowerInvariant();
+    static MouseButton? ParseButton(string? s) => Enum.TryParse<MouseButton>(s, ignoreCase: true, out var b) && s == ButtonName(b) ? b : null;
+
+    // ---------- tray ----------
+
+    void BuildTray()
+    {
+        tray.Icon = Icon;
+        tray.Text = "MechForAll";
+        tray.ContextMenuStrip = new ContextMenuStrip();
+        tray.ContextMenuStrip.Opening += (_, _) => RebuildTrayMenu();
+        tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowMain(); };
+        RebuildTrayMenu();
+        tray.Visible = true;
+    }
+
+    void RebuildTrayMenu()
+    {
+        var m = tray.ContextMenuStrip!;
+        m.Items.Clear();
+        ToolStripMenuItem Item(string text, bool on, Action act) => new(text, null, (_, _) => act()) { Checked = on };
+        m.Items.Add(Item("Sounds On", settings.Enabled, () => { settings.Enabled = !settings.Enabled; PushState(); }));
+        m.Items.Add(Item("Mouse Sounds", settings.MouseEnabled, () => { settings.MouseEnabled = !settings.MouseEnabled; PushState(); }));
+        m.Items.Add(Item("Tricks On", settings.TricksEnabled, () => { settings.TricksEnabled = !settings.TricksEnabled; ConfigureTricks(); PushState(); }));
+        if (front.LastOther is { } app)
+            m.Items.Add(Item($"Mute in {app.Name}", settings.MutedApps.Contains(app.Id), () =>
+            {
+                settings.SetApp(app.Id, !settings.MutedApps.Contains(app.Id));
+                PushState();
+                PushApps();
+            }));
+        m.Items.Add(new ToolStripSeparator());
+        m.Items.Add(Submenu("Keyboard", Recipes.KEYBOARD.Select(r => (r.Id, r.Name)).Concat(packs.Profiles("keyboard")), settings.KeyboardProfileId,
+                            id => settings.SetKeyboardProfile(id, CustomIds("keyboard"))));
+        m.Items.Add(Submenu("Mouse", Recipes.MOUSE.Select(r => (r.Id, r.Name)).Concat(packs.Profiles("mouse")), settings.MouseProfileId,
+                            id => settings.SetMouseProfile(id, CustomIds("mouse"))));
+        m.Items.Add(Item("Meme Deck", settings.DeckEnabled, () => { settings.DeckEnabled = !settings.DeckEnabled; PushState(); }));
+        m.Items.Add(new ToolStripSeparator());
+        m.Items.Add(Item("Open MechForAll…", false, ShowMain));
+        m.Items.Add(Item("Quit", false, Quit));
+    }
+
+    ToolStripMenuItem Submenu(string title, IEnumerable<(string Id, string Name)> profiles, string selected, Action<string> pick)
+    {
+        var parent = new ToolStripMenuItem(title);
+        foreach (var (id, name) in profiles)
+            parent.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => { pick(id); PushState(); }) { Checked = id == selected });
+        return parent;
+    }
+
+    static void OpenUrl(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) { Log.Warn($"couldn't open {url}: {e.Message}"); }
+    }
+
+    static void OpenPortfolio() => OpenUrl(PORTFOLIO_URL);
+}

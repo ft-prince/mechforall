@@ -5,7 +5,11 @@
 const GESTURE_NAMES = { click: 'click', double: 'double click', hold: 'long press' }
 const KEY_GESTURE_NAMES = { double: 'double tap', hold: 'hold alone' }
 const GROUP_ORDER = ['windows', 'navigate', 'view', 'media', 'edit', 'system', 'apps']
-const MOD_SYMBOLS = { ctrl: '⌃', opt: '⌥', shift: '⇧', cmd: '⌘' }
+// Display order Ctrl, Alt, Shift, Win/⌘. Windows spells them out and joins with '+' (Ctrl+C); macOS uses glyphs (⌘C).
+const MOD_SYMBOLS = IS_WINDOWS
+  ? { ctrl: 'Ctrl', opt: 'Alt', shift: 'Shift', cmd: 'Win' }
+  : { ctrl: '⌃', opt: '⌥', shift: '⇧', cmd: '⌘' }
+const COMBO_JOIN = IS_WINDOWS ? '+' : ''
 const GESTURE_ICONS = {
   click: '<circle cx="15" cy="10" r="4"/>',
   double: '<circle cx="9" cy="10" r="4"/><circle cx="21" cy="10" r="4"/>',
@@ -38,8 +42,8 @@ function keyLabel(code) {
 function actionLabel(action) {
   if (!action) return 'nothing yet'
   if (action.kind === 'shortcut') {
-    const mods = Object.keys(MOD_SYMBOLS).filter((m) => action.modifiers?.includes(m)).map((m) => MOD_SYMBOLS[m]).join('')
-    return `${mods}${keyLabel(action.keyCode)}`
+    const mods = Object.keys(MOD_SYMBOLS).filter((m) => action.modifiers?.includes(m)).map((m) => MOD_SYMBOLS[m])
+    return [...mods, keyLabel(action.keyCode)].join(COMBO_JOIN)
   }
   if (action.kind === 'openApp') return `open ${action.name ?? 'app'}`
   return state.trickActions.find((a) => a.kind === action.kind)?.name ?? action.kind

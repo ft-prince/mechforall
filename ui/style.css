@@ -74,6 +74,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   transform: translateX(var(--belt, 0px));
   transition: transform 0.35s cubic-bezier(.2,.8,.3,1);
 }
+.win .ticker-track { padding-left: 14px; } /* Windows has a real title bar, no traffic lights to clear */
 .ticker-track span { padding: 0 14px; }
 .ticker-track b { padding: 0 4px; border-radius: 4px; background: var(--ink); color: var(--cream); font-weight: 400; }
 

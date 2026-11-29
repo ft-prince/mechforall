@@ -1,0 +1,52 @@
+# Builds the Windows app on a real Windows runner: core selftest, the app's own --selftest, then a
+# self-contained zip (MechForAll.exe + ui/) as a downloadable artifact. Tags like v0.2.0 also get a release.
+name: windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # only used by the release step on tags
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Core selftest
+        run: dotnet run --project windows/SelfTest -c Release
+
+      - name: Publish
+        run: >
+          dotnet publish windows/App/MechForAll.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+      - name: App selftest
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish/MechForAll.exe -ArgumentList '--selftest' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "MechForAll.exe --selftest failed ($($p.ExitCode))" }
+          if (-not (Test-Path publish/ui/index.html)) { throw 'ui/ missing from publish output' }
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path publish/MechForAll.exe, publish/AppIcon.ico, publish/ui -DestinationPath MechForAll-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MechForAll-windows-x64
+          path: MechForAll-windows-x64.zip
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} MechForAll-windows-x64.zip --generate-notes

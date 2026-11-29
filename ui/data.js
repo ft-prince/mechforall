@@ -1,9 +1,13 @@
 'use strict'
 // Static data shared by the UI. Profile ids/names come from native; this only adds looks + words.
 
+/** WebView2 (Windows shell) exposes window.chrome.webview; WKWebView (macOS) and plain browsers don't. */
+const IS_WINDOWS = Boolean(window.chrome?.webview)
+
 // [label, macOS key code, width in units]. ANSI Mac layout, 15u wide.
+// Key codes stay macOS codes on every platform (the Windows shell translates); only labels change.
 const F = (n, code) => [`F${n}`, code, 1.125]
-const KEY_ROWS = [
+const MAC_ROWS = [
   [['esc', 53, 1.5], F(1, 122), F(2, 120), F(3, 99), F(4, 118), F(5, 96), F(6, 97), F(7, 98), F(8, 100), F(9, 101), F(10, 109), F(11, 103), F(12, 111)],
   [['`', 50], ['1', 18], ['2', 19], ['3', 20], ['4', 21], ['5', 23], ['6', 22], ['7', 26], ['8', 28], ['9', 25], ['0', 29], ['-', 27], ['=', 24], ['delete', 51, 2]],
   [['tab', 48, 1.5], ['q', 12], ['w', 13], ['e', 14], ['r', 15], ['t', 17], ['y', 16], ['u', 32], ['i', 34], ['o', 31], ['p', 35], ['[', 33], [']', 30], ['\\', 42, 1.5]],
@@ -11,6 +15,15 @@ const KEY_ROWS = [
   [['shift', 56, 2.25], ['z', 6], ['x', 7], ['c', 8], ['v', 9], ['b', 11], ['n', 45], ['m', 46], [',', 43], ['.', 47], ['/', 44], ['shift', 60, 2.75]],
   [['fn', 63], ['⌃', 59], ['⌥', 58], ['⌘', 55, 1.25], ['', 49, 4.5], ['⌘', 54, 1.25], ['⌥', 61], ['←', 123], ['↑', 126], ['↓', 125], ['→', 124]],
 ]
+// Windows board: same codes, PC legends. ctrl/win/alt sit where ⌃/⌘/⌥ live on the Mac (Win = cmd).
+const WIN_LABELS = { 51: 'bksp', 36: 'enter' } // 'backspace' overflows the 2u key
+const WIN_BOTTOM_ROW = [
+  ['ctrl', 59, 1.25], ['win', 55, 1.25], ['alt', 58, 1.25], ['', 49, 4.75], ['alt', 61, 1.25], ['ctrl', 62, 1.25],
+  ['←', 123], ['↑', 126], ['↓', 125], ['→', 124],
+]
+const KEY_ROWS = IS_WINDOWS
+  ? [...MAC_ROWS.slice(0, -1).map((row) => row.map(([label, code, w]) => [WIN_LABELS[code] ?? label, code, w])), WIN_BOTTOM_ROW]
+  : MAC_ROWS
 const RETURN_KEY = 36
 
 const FAMILIES = {
