@@ -56,7 +56,7 @@ const BOARD_LAYOUTS = {
   tkl: TKL_ROWS,
   full: TKL_ROWS.map((row, i) => [...row, CLUSTER_GAP, ...NUMPAD[i]]),
 }
-const BOARD_SIZES = [['60', '60'], ['75', '75'], ['tkl', 'tkl'], ['full', 'full']] // [id, label]
+const BOARD_SIZES = [['60', '60', '60 percent'], ['75', '75', '75 percent'], ['tkl', 'TKL', 'tenkeyless'], ['full', 'Full', 'full size']] // [id, label, spoken]
 const NUMPAD_CODES = new Set([65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92])
 const NAV_CODES = new Set([114, 115, 116, 117, 119, 121])
 
@@ -77,13 +77,15 @@ const DOM_EXTRA_CODES = {
 }
 
 const FAMILIES = {
-  thocky: { label: 'thocky', chip: 'var(--mint-soft)', words: ['THOCK', 'tok', 'dunk', 'bonk'], wave: 'M2 10 C 8 -2, 14 -2, 20 10 S 34 18, 44 10' },
-  clacky: { label: 'clacky', chip: 'var(--butter)', words: ['CLACK!', 'tak', 'klak', 'tk!'], wave: 'M2 12 L8 2 L12 14 L18 4 L24 12 L30 6 L36 12 L44 10' },
-  clicky: { label: 'clicky', chip: 'var(--sky)', words: ['CLICK!', 'tik', 'klik', 'CLIK'], wave: 'M2 10 L10 10 L12 0 L14 16 L16 10 L28 10 L30 2 L32 14 L34 10 L44 10' },
-  silly: { label: 'silly', chip: 'var(--pink)', words: ['POP!', 'blip', 'boing', 'plip'], wave: 'M2 10 C 6 0, 10 0, 12 10 C 14 18, 20 18, 22 8 C 24 0, 32 2, 34 10 C 36 16, 42 16, 44 8' },
-  custom: { label: 'yours', chip: 'var(--cream)', words: ['tok', 'tik', 'clk'], wave: 'M2 10 C 10 10, 10 2, 16 2 S 22 16, 28 16 S 36 6, 44 8' },
-  mouse: { label: 'mouse', chip: 'var(--lilac)', words: ['CLICK!', 'clk', 'tk'], wave: 'M2 10 L14 10 L16 2 L18 14 L20 10 L44 10' },
+  thocky: { title: 'Thocky', words: ['THOCK', 'tok', 'dunk', 'bonk'], wave: 'M2 10 C 8 -2, 14 -2, 20 10 S 34 18, 44 10' },
+  clacky: { title: 'Clacky', words: ['CLACK!', 'tak', 'klak', 'tk!'], wave: 'M2 12 L8 2 L12 14 L18 4 L24 12 L30 6 L36 12 L44 10' },
+  clicky: { title: 'Clicky', words: ['CLICK!', 'tik', 'klik', 'CLIK'], wave: 'M2 10 L10 10 L12 0 L14 16 L16 10 L28 10 L30 2 L32 14 L34 10 L44 10' },
+  silly: { title: 'Silly', words: ['POP!', 'blip', 'boing', 'plip'], wave: 'M2 10 C 6 0, 10 0, 12 10 C 14 18, 20 18, 22 8 C 24 0, 32 2, 34 10 C 36 16, 42 16, 44 8' },
+  custom: { title: 'Yours', words: ['tok', 'tik', 'clk'], wave: 'M2 10 C 10 10, 10 2, 16 2 S 22 16, 28 16 S 36 6, 44 8' },
+  mouse: { title: 'Mouse', words: ['CLICK!', 'clk', 'tk'], wave: 'M2 10 L14 10 L16 2 L18 14 L20 10 L44 10' },
 }
+// Plate order on the voice bank: two rows of 8 (5 + 3, 3 + 5), like the drawn unit.
+const FAMILY_ORDER = ['thocky', 'clacky', 'clicky', 'silly']
 
 const WORDS_BY_ID = {
   typewriter: { words: ['clak', 'chk', 'TAK'], enter: 'DING!' },
@@ -97,10 +99,6 @@ const WORDS_BY_ID = {
   silent: { words: ['shh', 'tf', 'pf'] },
 }
 
-const STAR_COLORS = ['var(--butter)', 'var(--pink)', 'var(--sky)', 'var(--mint-soft)']
-
-// In-app ticker: live bits (voice, keys, quiet apps) come from app.js renderTicker; these are the brand items around them.
-const TICKER_BRAND = ['mech for all', 'made at ftprince.in']
 
 // Used only when opened in a plain browser (no native shell): mirrors the native list.
 const DEMO_STATE = {
@@ -116,6 +114,7 @@ const DEMO_STATE = {
   ].map(([id, name, family]) => ({ id, name, family })),
   mouseProfiles: [['office', 'Office Click'], ['gamer', 'Gamer Optical'], ['silent', 'Silent Click'], ['bubble', 'Bubble Mouse']]
     .map(([id, name]) => ({ id, name })),
+  muteHotkey: { keyCode: 46, modifiers: IS_WINDOWS ? ['ctrl', 'opt'] : ['ctrl', 'opt', 'cmd'] }, // m: what each shell ships
   tricks: [],
   tricksEnabled: true,
   room: 0.25,
@@ -124,7 +123,7 @@ const DEMO_STATE = {
     { id: 'm-copy', keyCode: 8, modifiers: ['cmd'], caption: 'copied!', enabled: true, soundName: '', imageName: '', imagePreview: '' },
     { id: 'm-paste', keyCode: 9, modifiers: ['cmd'], caption: 'pasted!', enabled: true, soundName: '', imageName: '', imagePreview: '' },
     { id: 'm-undo', keyCode: 6, modifiers: ['cmd'], caption: 'oops, undo', enabled: true, soundName: '', imageName: '', imagePreview: '' },
-    { id: 'm-save', keyCode: 1, modifiers: ['cmd'], caption: 'saved ✦', enabled: true, soundName: '', imageName: '', imagePreview: '' },
+    { id: 'm-save', keyCode: 1, modifiers: ['cmd'], caption: 'saved!', enabled: true, soundName: '', imageName: '', imagePreview: '' },
   ],
   accessibility: true,
   trickTriggers: [

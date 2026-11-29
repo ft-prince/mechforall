@@ -2,8 +2,8 @@
 // Tricks: teach mouse buttons + modifier keys custom actions. Pick on the desk, choose in the trick shop.
 // Uses globals from app.js (state, ui, send, $, keyEls, mascot) at call time.
 
-const GESTURE_NAMES = { click: 'click', double: 'double click', hold: 'long press' }
-const KEY_GESTURE_NAMES = { double: 'double tap', hold: 'hold alone' }
+const GESTURE_NAMES = { click: 'Click', double: 'Double click', hold: 'Long press' }
+const KEY_GESTURE_NAMES = { double: 'Double tap', hold: 'Hold alone' }
 const GROUP_ORDER = ['windows', 'navigate', 'view', 'media', 'edit', 'system', 'apps']
 // Display order Ctrl, Alt, Shift, Win/⌘. Windows spells them out and joins with '+' (Ctrl+C); macOS uses glyphs (⌘C).
 const MOD_SYMBOLS = IS_WINDOWS
@@ -46,9 +46,9 @@ function comboText(keyCode, modifiers) {
 }
 
 function actionLabel(action) {
-  if (!action) return 'nothing yet'
+  if (!action) return 'Nothing yet'
   if (action.kind === 'shortcut') return comboText(action.keyCode, action.modifiers)
-  if (action.kind === 'openApp') return `open ${action.name ?? 'app'}`
+  if (action.kind === 'openApp') return `Open ${action.name ?? 'app'}`
   return state.trickActions.find((a) => a.kind === action.kind)?.name ?? action.kind
 }
 
@@ -91,7 +91,7 @@ function renderTriggerChips() {
     chip.type = 'button'
     chip.className = `chip${hasTrick(t.id) ? ' has-trick' : ''}`
     chip.textContent = t.name
-    chip.style.setProperty('--chip', 'var(--lilac)')
+    if (hasTrick(t.id)) chip.title = `${t.name} has a trick`
     chip.setAttribute('aria-pressed', String(t.id === ui.trigger))
     chip.addEventListener('click', () => selectTrigger(t.id))
     return chip
@@ -109,7 +109,7 @@ function renderSlots() {
         <svg viewBox="0 0 30 20" aria-hidden="true">${GESTURE_ICONS[g] ?? ''}</svg>
         <span class="slot-text"><span class="slot-gesture"></span><span class="slot-action"></span></span>
       </button>
-      <button class="slot-test" type="button">test ▶</button>`
+      <button class="slot-test" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg>Test</button>`
     li.querySelector('.slot-gesture').textContent = gestureName(trigger, g)
     const action = li.querySelector('.slot-action')
     action.textContent = actionLabel(trick?.action)
@@ -126,13 +126,13 @@ function renderPicker() {
   const picker = $('#picker')
   if (!ui.trigger || !ui.gesture) { picker.replaceChildren(); return }
   if (ui.recording) {
-    picker.innerHTML = '<div class="recording">press your shortcut… <button type="button">cancel</button></div>'
+    picker.innerHTML = '<div class="recording"><span class="rec-light" aria-hidden="true"></span>Press your shortcut now… <button type="button">Cancel</button></div>'
     picker.querySelector('button').addEventListener('click', () => { stopRecording(); renderTricks() })
     return
   }
   const current = trickFor(ui.trigger, ui.gesture)?.action.kind ?? 'none'
   const groups = GROUP_ORDER.map((group) => [group, state.trickActions.filter((a) => a.group === group)]).filter(([, list]) => list.length)
-  const none = pill({ kind: 'none', name: 'nothing' }, current)
+  const none = pill({ kind: 'none', name: 'Nothing' }, current)
   none.classList.add('is-none')
   picker.replaceChildren(
     groupEl('', [none]),
@@ -145,8 +145,8 @@ function groupEl(title, pills) {
   div.className = 'picker-group'
   if (title) {
     const label = document.createElement('span')
-    label.className = 'fig'
-    label.textContent = title
+    label.className = 'picker-label'
+    label.textContent = title.charAt(0).toUpperCase() + title.slice(1)
     div.append(label)
   }
   div.append(...pills)
@@ -168,24 +168,31 @@ function pill(action, current) {
 // ---------- camera: zoom the desk onto the picked button ----------
 
 const ZOOM = { mouse: 2.3, key: 1.75 }
+const ZOOM_MARGIN = 18 // px kept clear around the framed drawing inside the stage
+
+/** A rect in the rig's un-zoomed space, given the rig's current rect `r` and matrix `m`. */
+function rigSpace(rect, r, m) {
+  return { x: (rect.left - r.left) / m.a, y: (rect.top - r.top) / m.d, w: rect.width / m.a, h: rect.height / m.d }
+}
 
 function zoomTo(id) {
   const rig = $('.rig')
   const el = id && triggerEl(id)
-  if (!el) { zoomOut(); return }
+  if (!el || !rig.contains(el)) { zoomOut(); return } // extra-strip keys sit outside the camera
   // Work in the rig's un-zoomed space using its *current* (possibly mid-flight) matrix,
   // so hopping between buttons flies directly from wherever the camera is now.
   const m = new DOMMatrix(getComputedStyle(rig).transform === 'none' ? undefined : getComputedStyle(rig).transform)
-  const desk = $('.desk').getBoundingClientRect()
+  const stage = $('.stage').getBoundingClientRect()
   const r = rig.getBoundingClientRect()
-  const t = el.getBoundingClientRect()
-  const restLeft = r.left - m.e
-  const restTop = r.top - m.f
-  const cx = (t.left + t.width / 2 - r.left) / m.a
-  const cy = (t.top + t.height / 2 - r.top) / m.d
-  const scale = id.startsWith('mouse.') ? ZOOM.mouse : ZOOM.key
-  const dx = desk.left + desk.width / 2 - restLeft - cx * scale
-  const dy = desk.top + desk.height * 0.46 - restTop - cy * scale
+  const isMouse = id.startsWith('mouse.')
+  // A mouse button is framed with the whole mouse around it; a key is framed on itself.
+  const frame = rigSpace((isMouse ? $('#mouse') : el).getBoundingClientRect(), r, m)
+  const fits = Math.min((stage.width - 2 * ZOOM_MARGIN) / frame.w, (stage.height - 2 * ZOOM_MARGIN) / frame.h)
+  const scale = Math.max(1, Math.min(isMouse ? ZOOM.mouse : ZOOM.key, fits))
+  const cx = frame.x + frame.w / 2
+  const cy = frame.y + frame.h / 2
+  const dx = stage.left + stage.width / 2 - (r.left - m.e) - cx * scale
+  const dy = stage.top + stage.height / 2 - (r.top - m.f) - cy * scale
   rig.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`
   $('.desk').classList.add('is-zoomed')
   rects.invalidate()
@@ -232,16 +239,15 @@ function saveTrick(action) {
   const others = state.tricks.filter((t) => !(t.trigger === trigger && t.gesture === gesture))
   state = { ...state, tricks: action.kind === 'none' ? others : [...others, { trigger, gesture, action }] }
   renderTricks()
-  if (action.kind !== 'none') celebrate(trigger, '✦ learned!')
+  if (action.kind !== 'none') celebrate(trigger)
 }
 
-function celebrate(trigger, word) {
+function celebrate(trigger) {
   const el = triggerEl(trigger)
   if (!el) return
   el.classList.remove('is-picked')
   void el.getBoundingClientRect() // restart the pop animation
   el.classList.add('is-picked')
-  pops.burst($('#pops'), el, word, { color: 'var(--lilac)' })
 }
 
 function bootTricks() {
@@ -253,7 +259,7 @@ function bootTricks() {
       ui = { ...ui, mode } // set now: the page-turn callback runs a frame later
       withPageTurn(renderTricks)
       if (mode === 'tricks' && ui.trigger) zoomTo(ui.trigger); else zoomOut()
-      if (mode === 'tricks' && !ui.trigger) mascot.say('click a lilac button ✦', { force: true })
+      if (mode === 'tricks' && !ui.trigger) mascot.say('click a highlighted button!', { force: true })
       tour.notify(mode)
     })
   }
@@ -281,7 +287,7 @@ function bootTricks() {
   Object.assign(window.mech, {
     trickFired(trigger, gesture) {
       const trick = trickFor(trigger, gesture)
-      celebrate(trigger, trick ? actionLabel(trick.action) : '✦')
+      celebrate(trigger)
     },
     pickedApp(app) {
       if (app?.path) saveTrick({ kind: 'openApp', path: app.path, name: app.name })

@@ -37,8 +37,8 @@ function renderDeck() {
 
 function emptyMomentsEl() {
   const li = document.createElement('li')
-  li.className = 'moments-empty hand'
-  li.textContent = 'no moments yet · add one ↓'
+  li.className = 'moments-empty'
+  li.textContent = 'No moments yet. Add one with New moment.'
   return li
 }
 
@@ -49,13 +49,14 @@ function momentEl(m) {
     <div class="moment-thumb"></div>
     <div class="moment-text"><b class="moment-caption"></b><span class="moment-sound"></span></div>
     <div class="moment-actions">
-      <button type="button" class="mini-btn" data-act="test">▶</button>
-      <button type="button" class="mini-btn" data-act="edit">edit</button>
+      <button type="button" class="mini-btn icon-btn" data-act="test"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+      <button type="button" class="mini-btn" data-act="edit">Edit</button>
       <label class="switch"><input type="checkbox" role="switch"><i aria-hidden="true"></i></label>
     </div>`
   li.querySelector('.moment-text').prepend(keycapsEl(m))
   li.querySelector('.moment-caption').textContent = m.caption
-  li.querySelector('.moment-sound').textContent = `♪ ${m.soundName || 'built-in ta-da'}`
+  li.querySelector('.moment-sound').textContent = m.soundName || 'Built-in ta-da'
+  li.querySelector('[data-act="test"]').setAttribute('aria-label', `Test ${m.caption}`)
   li.querySelector('.moment-thumb').replaceChildren(thumbEl(m.imagePreview, m.caption))
   const toggle = li.querySelector('input')
   toggle.checked = m.enabled
@@ -87,19 +88,19 @@ function editorEl() {
   const li = document.createElement('li')
   li.className = 'moment-editor'
   li.innerHTML = `
-    <div class="ed-row"><span class="fig">shortcut</span><button type="button" class="ed-record"></button></div>
-    <div class="ed-row"><span class="fig">caption</span><input type="text" class="ed-caption" maxlength="${CAPTION_MAX}" placeholder="copied!"></div>
-    <div class="ed-row"><span class="fig">sound</span><button type="button" class="mini-btn ed-sound"></button><button type="button" class="mini-btn ed-clear-sound" aria-label="Use built-in sound">×</button></div>
-    <div class="ed-row"><span class="fig">card</span><span class="ed-thumb"></span><button type="button" class="mini-btn ed-image">pick image / gif</button><button type="button" class="mini-btn ed-clear-image" aria-label="No image">×</button></div>
+    <div class="ed-row"><span class="ed-label">Shortcut</span><button type="button" class="ed-record"></button></div>
+    <div class="ed-row"><label class="ed-label" for="ed-caption">Caption</label><input type="text" class="ed-caption" id="ed-caption" maxlength="${CAPTION_MAX}" placeholder="copied!"></div>
+    <div class="ed-row"><span class="ed-label">Sound</span><button type="button" class="mini-btn ed-sound"></button><button type="button" class="mini-btn icon-btn ed-clear-sound" aria-label="Use built-in sound"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="ed-row"><span class="ed-label">Card</span><span class="ed-thumb"></span><button type="button" class="mini-btn ed-image">Pick image or GIF</button><button type="button" class="mini-btn icon-btn ed-clear-image" aria-label="No image"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="ed-actions">
-      ${draft.id ? '<button type="button" class="mini-btn ed-delete">delete</button>' : ''}
-      <button type="button" class="mini-btn ed-cancel">cancel</button>
-      <button type="button" class="chunky ed-save">save</button>
+      ${draft.id ? '<button type="button" class="mini-btn ed-delete">Delete</button>' : ''}
+      <button type="button" class="mini-btn ed-cancel">Cancel</button>
+      <button type="button" class="btn btn-ink ed-save">Save</button>
     </div>`
   const record = li.querySelector('.ed-record')
-  if (ui.recordingMoment) record.textContent = 'press it now…'
+  if (ui.recordingMoment) record.textContent = 'Press it now…'
   else if (Number.isInteger(draft.keyCode)) record.replaceChildren(keycapsEl(draft))
-  else record.textContent = 'click, then press keys'
+  else record.textContent = 'Click, then press the keys'
   record.classList.toggle('is-recording', Boolean(ui.recordingMoment))
   record.addEventListener('click', () => {
     ui = { ...ui, recordingMoment: true }
@@ -112,7 +113,7 @@ function editorEl() {
   caption.value = draft.caption ?? ''
   caption.addEventListener('input', () => { draft = { ...draft, caption: caption.value.slice(0, CAPTION_MAX) } })
 
-  li.querySelector('.ed-sound').textContent = draft.soundName ? `♪ ${draft.soundName}` : 'pick a sound'
+  li.querySelector('.ed-sound').textContent = draft.soundName || 'Pick a sound'
   li.querySelector('.ed-thumb').replaceChildren(thumbEl(draft.imagePreview, draft.caption))
   li.querySelector('.ed-sound').addEventListener('click', () => send('pickMomentFile', { kind: 'sound' }))
   li.querySelector('.ed-image').addEventListener('click', () => send('pickMomentFile', { kind: 'image' }))
@@ -136,8 +137,8 @@ function closeEditor() {
 
 function saveDraft() {
   const caption = (draft.caption ?? '').trim()
-  if (!Number.isInteger(draft.keyCode) || draft.keyCode < 0) { toast('error', 'record a shortcut first'); return }
-  if (!caption) { toast('error', 'give it a caption'); return }
+  if (!Number.isInteger(draft.keyCode) || draft.keyCode < 0) { toast('error', 'Record a shortcut first'); return }
+  if (!caption) { toast('error', 'Give it a caption'); return }
   const moment = { keyCode: draft.keyCode, modifiers: draft.modifiers ?? [], caption, enabled: draft.enabled ?? true }
   if (draft.id) moment.id = draft.id
   if ('soundPath' in draft) moment.soundPath = draft.soundPath // absent = keep, "" = built-in
@@ -188,7 +189,7 @@ function bootDeck() {
     recorded(rec) {
       if (!ui.recordingMoment) { trickRecorded(rec); return }
       ui = { ...ui, recordingMoment: false }
-      if (!rec || rec.keyCode < 0) toast('error', 'turn on Accessibility to record shortcuts')
+      if (!rec || rec.keyCode < 0) toast('error', 'Turn on Accessibility to record shortcuts')
       else if (draft) draft = { ...draft, keyCode: rec.keyCode, modifiers: rec.modifiers ?? [] }
       renderDeck()
     },

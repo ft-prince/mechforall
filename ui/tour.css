@@ -1,51 +1,45 @@
-/* First-run tour (tour.js): Clacky's bubble grows a little control bar; a soft pulsing ring marks the subject. */
+/* First-run tour (tour.js): Clacky's bubble grows a little control bar; a soft ring marks the subject. Plus the "?" key. */
 
 .tour-ring {
   position: fixed;
   z-index: 7;
-  border: 3px dashed var(--tomato);
   border-radius: 22px;
   pointer-events: none;
-  transition: left 0.45s var(--spring), top 0.45s var(--spring), width 0.45s var(--spring), height 0.45s var(--spring);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 6px rgba(27, 27, 27, 0.12);
+  transition: left 0.45s var(--ease-out), top 0.45s var(--ease-out), width 0.45s var(--ease-out), height 0.45s var(--ease-out);
 }
 .tour-ring::after { /* the pulse: transform + opacity only */
   content: "";
   position: absolute;
-  inset: -6px;
-  border: 3px solid var(--butter);
-  border-radius: 26px;
+  inset: -8px;
+  border-radius: 28px;
+  box-shadow: 0 0 0 2px rgba(27, 27, 27, 0.45);
   opacity: 0;
   animation: tour-pulse 1.8s ease-out infinite;
 }
-@keyframes tour-pulse { 0% { opacity: 0.85; transform: scale(0.98); } 100% { opacity: 0; transform: scale(1.04); } }
+@keyframes tour-pulse { 0% { opacity: 0.9; transform: scale(0.99); } 100% { opacity: 0; transform: scale(1.03); } }
 
-.bubble.is-guiding { max-width: 212px; }
-.tour-ctrl { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-family: var(--ui); }
-.tour-dots { margin-right: auto; font-family: var(--tech); font-size: 10px; letter-spacing: 0.08em; color: var(--ink-soft); }
-.tour-ctrl button { min-height: 28px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
-.tour-skip { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
-.tour-next { border: 2px solid var(--ink); background: var(--butter); box-shadow: 2px 2px 0 var(--ink); transition: transform 0.15s var(--spring); }
-.tour-next:hover { transform: translate(-1px, -1px); }
-.tour-next:active { transform: translate(1px, 1px); box-shadow: 0 0 0 var(--ink); }
+.bubble.is-guiding { padding-right: 4px; overflow: visible; }
+.tour-ctrl { display: flex; align-items: center; gap: 4px; }
+.tour-dots { margin-right: 6px; font: 500 12px var(--mono); color: var(--mute); }
+.tour-ctrl button { min-height: 26px; padding: 3px 11px; border-radius: 8px; font: 600 13px var(--ui); }
+.tour-skip { color: var(--mute); }
+.tour-skip:hover { color: var(--ink); background: rgba(0, 0, 0, 0.05); }
+.tour-next { color: #f3f1ea; background: linear-gradient(#3a3934, #23221e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px -2px rgba(0, 0, 0, 0.4); }
+.tour-next:active { transform: translateY(1px); }
 
-/* the "?" sticker that replays the tour */
+/* the "?" key that replays the tour */
 .tips {
-  width: 44px;
-  height: 44px;
   flex: none;
-  border: var(--line);
-  border-radius: 50%;
-  background: var(--butter);
-  box-shadow: 3px 3px 0 var(--ink);
-  font-family: var(--display);
-  font-size: 20px;
-  rotate: -6deg;
-  transition: transform 0.2s var(--spring), box-shadow 0.15s;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  font: 700 15px/1 var(--display);
+  color: #2a2925;
+  background: linear-gradient(#f6f5f1, #e1e0db);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(40, 30, 20, 0.2), 0 3px 8px -3px rgba(40, 30, 20, 0.25);
+  transition: transform 0.1s;
 }
-.tips:hover { transform: rotate(8deg) scale(1.06); }
-.tips:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-
-/* contextual one-liners where people get stuck */
-.moments-empty { padding: 14px 8px; font-size: 20px; color: var(--ink-soft); text-align: center; }
+.tips:active { transform: translateY(1px); }
 
 @media (prefers-reduced-motion: reduce) { .tour-ring::after { animation: none; opacity: 0.6; } }

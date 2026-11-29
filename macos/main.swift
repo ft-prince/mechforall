@@ -1,15 +1,16 @@
 import Cocoa
 import WebKit
 
-private let WINDOW_SIZE = NSSize(width: 1040, height: 700)
-private let DRAG_STRIP_HEIGHT: CGFloat = 34 // top strip of the web UI acts as a title bar
+private let WINDOW_SIZE = NSSize(width: 1200, height: 760)
+private let WINDOW_MIN_SIZE = NSSize(width: 1040, height: 660) // the smallest size the UI is laid out for
+private let DRAG_STRIP_HEIGHT: CGFloat = 28 // top band of the web UI acts as a title bar (the UI keeps it free of controls)
 private let PERMISSION_RETRY_SECONDS = 1.5   // while a permission is missing: notice the grant quickly
 private let PERMISSION_SETTLED_SECONDS = 10.0 // everything granted: just catch a later revoke
 private let MENU_SLIDER_WIDTH: CGFloat = 190
 private let MENU_INSET: CGFloat = 20
 /// ⌃⌥⌘M toggles all sounds from anywhere (M = key code 46). Fixed on purpose; shown in the UI as a hint.
 let MUTE_HOTKEY = (keyCode: 46, modifiers: ["cmd", "ctrl", "opt"])
-private let MAT_COLOR = NSColor(red: 0x1d / 255.0, green: 0x4a / 255.0, blue: 0x42 / 255.0, alpha: 1)
+private let ROOM_COLOR = NSColor(red: 0xd9 / 255.0, green: 0xd8 / 255.0, blue: 0xd3 / 255.0, alpha: 1) // the UI's ground, shown before it paints
 private let INPUT_MONITORING_URL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!
 private let PORTFOLIO_URL = URL(string: "https://ftprince.in")!
 
@@ -286,11 +287,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         webView.setValue(false, forKey: "drawsBackground") // no white flash before the UI paints
 
         window = NSWindow(contentRect: NSRect(origin: .zero, size: WINDOW_SIZE),
-                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.title = "MechForAll"
-        window.backgroundColor = MAT_COLOR
+        window.backgroundColor = ROOM_COLOR
+        window.contentMinSize = WINDOW_MIN_SIZE
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.contentView = webView

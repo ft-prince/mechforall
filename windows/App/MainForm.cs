@@ -13,7 +13,7 @@ sealed partial class MainForm : Form
     static readonly Size DESIGN_MIN = new(1040, 660);
     static readonly Size WINDOW_MIN = new(720, 460);
     const float LOGICAL_DPI = 96f;
-    static readonly Color MAT_COLOR = Color.FromArgb(0x1d, 0x4a, 0x42);
+    static readonly Color ROOM_COLOR = Color.FromArgb(0xd9, 0xd8, 0xd3); // the UI's ground, shown before it paints
     const string UI_HOST = "app.mechforall"; // virtual host the ui folder is served from (never hits the network)
     const string PORTFOLIO_URL = "https://ftprince.in";
     const int WATCHDOG_MS = 5000;           // how often we check that Windows didn't silently drop our hooks
@@ -23,7 +23,7 @@ sealed partial class MainForm : Form
     /// Ctrl+Alt+M toggles all sounds from anywhere (M = macOS key code 46). Fixed on purpose; the UI shows it as a hint.
     static readonly (int KeyCode, string[] Modifiers) MUTE_HOTKEY = (46, ["ctrl", "opt"]);
 
-    readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = MAT_COLOR };
+    readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = ROOM_COLOR };
     readonly NotifyIcon tray = new();
     readonly SoundEngine sound = new();
     readonly PackLibrary packs = new();
@@ -50,7 +50,7 @@ sealed partial class MainForm : Form
         FormBorderStyle = FormBorderStyle.Sizable;
         StartPosition = FormStartPosition.Manual;
         FitToScreen();
-        BackColor = MAT_COLOR;
+        BackColor = ROOM_COLOR;
         Icon = AppIcon();
         Controls.Add(web);
 
@@ -147,7 +147,7 @@ sealed partial class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        int color = MAT_COLOR.R | MAT_COLOR.G << 8 | MAT_COLOR.B << 16, dark = 1; // COLORREF is 0x00BBGGRR
+        int color = ROOM_COLOR.R | ROOM_COLOR.G << 8 | ROOM_COLOR.B << 16, dark = 0; // COLORREF is 0x00BBGGRR; light title bar
         Native.DwmSetWindowAttribute(Handle, Native.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
         Native.DwmSetWindowAttribute(Handle, Native.DWMWA_CAPTION_COLOR, ref color, sizeof(int)); // Windows 11; ignored on 10
     }

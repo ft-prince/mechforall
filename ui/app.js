@@ -36,23 +36,12 @@ const keyTimes = [] // key-down times in the WPM window, oldest first: pushed pe
 let previewTimers = []
 let wheelOffset = 0
 let mascot
-let beltOffset = 0
-let beltLoopPx = 1 // half the ticker's width (it holds two copies); measured when its text changes, never per key
-const BELT_STEP_PX = 7
-const QUIET_VOLUME = 0.05 // below this a pop just whispers "shh"
+const MOUSE_NAME_MAX = 14 // the drawn mouse's label; longer pack names get an ellipsis
 
-/** Real input happened: blink the status dot and nudge the ticker belt. */
+/** Real input happened: blink the status light. */
 function heartbeat() {
   if (prefersCalm) return
-  $('.ticket-dot').animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 220 })
-  beltOffset = (beltOffset - BELT_STEP_PX) % beltLoopPx
-  $('#ticker').style.setProperty('--belt', `${beltOffset}px`)
-}
-
-/** Pops follow the volume: louder = bigger burst, near-silent = a tiny "shh". */
-function popFor(device, word) {
-  const volume = device === 'mouse' ? state.mouseVolume : state.keyboardVolume
-  return volume < QUIET_VOLUME ? { word: 'shh', scale: 0.55 } : { word, scale: 0.6 + 0.5 * volume }
+  $('.ticket-dot').animate([{ transform: 'scale(1.6)', filter: 'brightness(1.3)' }, { transform: 'none' }], { duration: 220 })
 }
 
 // ---------- desk: keyboard + mouse drawing ----------
@@ -98,7 +87,38 @@ function drawKeyboard(size) {
   drawnSize = size
   shownKeys = null // devices.js: re-sort the extra strip quietly (no "new key!" cheer for a board change)
   renderDevices()
+  fitBoard()
+}
+
+// ---------- fit: the drawn board grows with the window ----------
+
+const FIT = { minU: 14, maxU: 48, mouseU: 2.1, gapU: 0.9, rowU: 0.9, padU: 0.35 } // in key units
+let fitFrame = 0
+
+/** Board width in key units (widest row) and its row count. */
+function boardUnits(size) {
+  const rows = BOARD_LAYOUTS[size]
+  return { wide: Math.max(...rows.map((row) => row.reduce((sum, [, , w = 1]) => sum + w, 0))), tall: rows.length }
+}
+
+/** One key unit (--u) from the stage's free space, so the board, mouse and pops scale together. */
+function fitBoard() {
+  const stage = $('.stage')
+  if (!drawnSize || !stage.clientWidth) return
+  const { wide, tall } = boardUnits(drawnSize)
+  const byWidth = stage.clientWidth / (wide + FIT.mouseU + FIT.gapU)
+  const byHeight = stage.clientHeight / (tall * FIT.rowU + FIT.padU)
+  const u = Math.max(FIT.minU, Math.min(FIT.maxU, byWidth, byHeight))
+  $('.desk').style.setProperty('--u', `${u.toFixed(2)}px`)
   rects.invalidate()
+  if ($('.desk').classList.contains('is-zoomed') && ui.trigger) zoomTo(ui.trigger) // keep the camera on the picked button
+}
+
+function watchStage() {
+  new ResizeObserver(() => {
+    cancelAnimationFrame(fitFrame)
+    fitFrame = requestAnimationFrame(fitBoard)
+  }).observe($('.stage'))
 }
 
 function rowEl(row) {
@@ -123,7 +143,7 @@ function keyEl(label, code, w, x) {
   const key = document.createElement('button')
   key.type = 'button'
   key.tabIndex = -1
-  key.className = `key${w > 1 ? ' mod' : ''}${label.length > 2 && w < 1.25 ? ' tight' : ''}`
+  key.className = `key${w >= 1.25 ? ' mod' : ''}${label.length > 2 && w < 1.25 ? ' tight' : ''}`
   key.textContent = label
   key.dataset.code = code
   key.style.setProperty('--w', w)
@@ -153,12 +173,12 @@ function bootKeyboard() {
     pressKey(held, false)
     held = null
   })
-  $('#board-size').replaceChildren(...BOARD_SIZES.map(([size, label]) => {
+  $('#board-size').replaceChildren(...BOARD_SIZES.map(([size, label, spoken]) => {
     const btn = document.createElement('button')
     btn.type = 'button'
     btn.dataset.size = size
     btn.textContent = label
-    btn.setAttribute('aria-label', `${label === 'full' ? 'full size' : label === 'tkl' ? 'tenkeyless' : `${label} percent`} board`)
+    btn.setAttribute('aria-label', `${spoken} board`)
     btn.addEventListener('click', () => {
       storage.set(BOARD_KEY, size)
       renderBoard()
@@ -188,12 +208,7 @@ function animateKey(code, isDown) {
   if (code === 49 || code === RETURN_KEY) shake($('.desk'))
   keyTimes.push(performance.now())
   tour.notify('key')
-  const word = wordFor(code)
-  if (isAudible('keyboard') && els[0]) {
-    const pop = popFor('keyboard', word)
-    pops.burst($('#pops'), els[0], pop.word, { color: pick(STAR_COLORS), scale: pop.scale, plain: pop.word === 'shh' })
-  }
-  mascot.onKey({ target: els[0], name: keyboardProfile()?.name ?? '', word })
+  mascot.onKey({ target: els[0], name: keyboardProfile()?.name ?? '', word: wordFor(code) })
 }
 
 /** Pressed from inside the UI (mouse on a drawn key, or a preview): animate + ask native to play it. */
@@ -209,10 +224,6 @@ function animateMouse(button, isDown) {
   if (!isDown || !el) return
   heartbeat()
   if (!prefersCalm) $('#mouse').animate([{ transform: 'none' }, { transform: 'scale(0.95, 0.92) translateY(3px)', offset: 0.4 }, { transform: 'none' }], { duration: 180, easing: 'ease-out' })
-  if (isAudible('mouse')) {
-    const pop = popFor('mouse', pick(FAMILIES.mouse.words))
-    pops.burst($('#pops'), el, pop.word, { color: 'var(--lilac)', scale: pop.scale })
-  }
   mascot.onMouse(el, 'click')
 }
 
@@ -220,21 +231,20 @@ function animateScroll(direction) {
   wheelOffset = (wheelOffset + direction * SCROLL_STEP_PX) % 16
   $('#wheel').style.transform = `translateY(${wheelOffset}px)`
   const wheel = $('.mouse-wheel')
-  if (isAudible('mouse')) pops.burst($('#pops'), wheel, popFor('mouse', 'tik').word, { plain: true, scale: popFor('mouse', 'tik').scale })
   mascot.onMouse(wheel, 'scroll')
 }
 
-function isAudible(device) {
-  if (!state.enabled || state.frontApp?.muted) return false
-  return device === 'mouse' ? state.mouseEnabled : true
-}
+// ---------- voice bank: keycaps on family plates ----------
 
-// ---------- sound shop ----------
+const OWN_COLS_WITH_PACKS = 2 // "Yours" widens to two grid columns of wide caps once it holds packs
 
 function profilesForTab() {
   if (ui.tab === 'mouse') return state.mouseProfiles.map((p) => ({ ...p, family: p.custom ? 'custom' : 'mouse' }))
-  return state.keyboardProfiles.filter((p) => ui.filter === 'all' || p.family === ui.filter)
+  return state.keyboardProfiles
 }
+
+const isOwn = (p) => Boolean(p.custom) || p.family === 'custom'
+const familyRank = (family) => (FAMILY_ORDER.includes(family) ? FAMILY_ORDER.indexOf(family) : FAMILY_ORDER.length)
 
 let shopSignature = ''
 function renderShop() {
@@ -242,73 +252,98 @@ function renderShop() {
   $('#kb-n').textContent = state.keyboardProfiles.length
   $('#ms-n').textContent = state.mouseProfiles.length
 
-  const families = new Set(state.keyboardProfiles.map((p) => p.family))
-  if (ui.filter !== 'all' && !families.has(ui.filter)) ui = { ...ui, filter: 'all' }
-  const selectedFamily = state.keyboardProfiles.find((p) => p.id === state.keyboardProfile)?.family
-  if (ui.tab === 'keyboard' && ui.filter !== 'all' && selectedFamily === 'custom' && ui.filter !== 'custom') ui = { ...ui, filter: 'all' }
   const list = profilesForTab()
-  const signature = `${ui.tab}|${ui.filter}|${list.map((p) => p.id + p.name).join()}`
+  const signature = `${ui.tab}|${list.map((p) => p.id + p.name + p.family).join()}`
   if (signature !== shopSignature) {
     shopSignature = signature
-    renderChips()
-    $('#cards').replaceChildren(...list.map(cardFor), importCard(list.length))
+    $('#cards').replaceChildren(...bankFor(list))
   }
   const selected = ui.tab === 'mouse' ? state.mouseProfile : state.keyboardProfile
   for (const card of document.querySelectorAll('.card')) card.setAttribute('aria-pressed', String(card.dataset.id === selected))
 }
 
-function renderChips() {
-  const chips = $('#chips')
-  if (ui.tab === 'mouse') {
-    chips.innerHTML = '<span class="hand" style="font-size:18px;color:var(--ink-soft)">tip: scroll a notched wheel for ticks</span>'
-    return
-  }
-  const hasCustom = state.keyboardProfiles.some((p) => p.family === 'custom')
-  const families = Object.keys(FAMILIES).filter((f) => f !== 'mouse' && (f !== 'custom' || hasCustom))
-  chips.replaceChildren(...['all', ...families].map((family) => {
-    const chip = document.createElement('button')
-    chip.type = 'button'
-    chip.className = 'chip'
-    chip.textContent = FAMILIES[family]?.label ?? family
-    chip.style.setProperty('--chip', FAMILIES[family]?.chip ?? 'var(--butter)')
-    chip.setAttribute('aria-pressed', String(ui.filter === family))
-    chip.addEventListener('click', () => { ui = { ...ui, filter: family }; renderShop() })
-    return chip
-  }))
+/** Stock voices grouped by family (thocky, clacky, clicky, silly…), plus the "Yours" plate with the import slot. */
+function bankFor(list) {
+  const own = list.filter(isOwn)
+  const stock = list.filter((p) => !isOwn(p))
+  const families = [...new Set(stock.map((p) => p.family))].sort((a, b) => familyRank(a) - familyRank(b))
+  let i = 0
+  const plates = families.map((family) => {
+    const voices = stock.filter((p) => p.family === family)
+    const plate = plateEl(family, voices.map((p) => cardFor(p, i++)))
+    plate.style.setProperty('--span', Math.min(voices.length, 8))
+    return plate
+  })
+  const yours = plateEl('custom', [...own.map((p) => cardFor(p, i++)), importCard(i)], own.length)
+  const ownCols = own.length ? OWN_COLS_WITH_PACKS : 1
+  yours.classList.add('fam--own')
+  yours.classList.toggle('has-packs', own.length > 0)
+  $('#cards').style.setProperty('--own-cols', ownCols)
+  if (ui.tab !== 'mouse') return [...plates, yours]
+  // Mouse: one short row of voices, so "Yours" stands right beside it and the tip sits underneath.
+  const used = Math.min(8, stock.length)
+  yours.style.gridColumn = `${used + 1} / span ${ownCols}`
+  const tip = tipEl()
+  tip.style.gridColumn = `1 / span ${Math.max(used, 1)}`
+  return [...plates, yours, tip]
+}
+
+function plateEl(family, items, count = items.length) {
+  const group = document.createElement('div')
+  group.className = `fam fam--${family}`
+  const wave = family === 'custom' ? null : FAMILIES[family]?.wave
+  group.innerHTML = `<div class="fam-label"><span></span>${wave ? `<svg viewBox="0 0 46 16" aria-hidden="true"><path d="${wave}"/></svg>` : ''}<i aria-hidden="true"></i><b></b></div><ul class="plate"></ul>`
+  group.querySelector('.fam-label span').textContent = FAMILIES[family]?.title ?? family
+  group.querySelector('.fam-label b').textContent = count || '' // an empty "Yours" plate needs no 0
+  group.querySelector('.plate').append(...items)
+  return group
+}
+
+function tipEl() {
+  const tip = document.createElement('p')
+  tip.className = 'bank-tip'
+  tip.textContent = 'Scroll a notched wheel to hear it tick. Side buttons get their own clicks.'
+  return tip
 }
 
 function cardFor(profile, i) {
-  const family = FAMILIES[profile.family] ?? FAMILIES.clacky
+  const family = FAMILIES[profile.family] ?? FAMILIES.custom
   const li = document.createElement('li')
   li.style.setProperty('--i', i)
   const card = document.createElement('button')
   card.type = 'button'
   card.className = `card card--${profile.family}`
   card.dataset.id = profile.id
-  card.innerHTML = `
-    <span class="card-badge" aria-hidden="true">on!</span>
-    <span class="card-name"></span>
-    <span class="card-meta"><span class="card-family">${family.label}</span><svg viewBox="0 0 46 16" aria-hidden="true"><path d="${family.wave}"/></svg></span>`
+  card.innerHTML = `<span class="face"><span class="card-name"></span><svg class="wv" viewBox="0 0 46 16" aria-hidden="true"><path d="${family.wave}"/></svg></span>`
   card.querySelector('.card-name').textContent = profile.name // names come from native: never innerHTML
+  card.title = profile.name // long pack names are clipped on the cap
   card.addEventListener('click', () => pickProfile(profile.id))
   li.append(card)
   if (profile.custom) li.append(removeButton(profile))
   return li
 }
 
+const REMOVE_ICON = '<svg aria-hidden="true"><use href="#i-x"/></svg>'
+const REMOVE_ARM_MS = 2500
+
 /** Two-step delete so a stray click can't nuke a pack. */
 function removeButton(profile) {
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = 'card-remove'
-  btn.textContent = 'remove'
+  btn.innerHTML = REMOVE_ICON
   btn.setAttribute('aria-label', `Remove ${profile.name}`)
   btn.addEventListener('click', (e) => {
     e.stopPropagation()
     if (!btn.classList.contains('is-armed')) {
       btn.classList.add('is-armed')
-      btn.textContent = 'sure?'
-      setTimeout(() => { btn.classList.remove('is-armed'); btn.textContent = 'remove' }, 2500)
+      btn.textContent = 'Sure?'
+      btn.setAttribute('aria-label', `Sure? Remove ${profile.name}`)
+      setTimeout(() => {
+        btn.classList.remove('is-armed')
+        btn.innerHTML = REMOVE_ICON
+        btn.setAttribute('aria-label', `Remove ${profile.name}`)
+      }, REMOVE_ARM_MS)
       return
     }
     send('removePack', { id: profile.id })
@@ -318,8 +353,10 @@ function removeButton(profile) {
 
 function importCard(i) {
   const li = document.createElement('li')
+  li.className = 'import-slot'
   li.style.setProperty('--i', i)
-  li.innerHTML = '<button class="import-card" type="button">+ your own sounds<small>.wav .mp3 .m4a .flac · mechvibes packs</small></button>'
+  li.innerHTML = `<button class="import-card" type="button" title="WAV, MP3, M4A or FLAC files, or a Mechvibes pack">
+    <svg aria-hidden="true"><use href="#i-plus"/></svg><span>Your own sounds</span><small>Files or a Mechvibes pack</small></button>`
   li.querySelector('button').addEventListener('click', () => send('importPack', { device: ui.tab }))
   return li
 }
@@ -329,13 +366,13 @@ function pickProfile(id) {
     state = { ...state, mouseProfile: id }
     send('setMouseProfile', { value: id })
     renderShop()
+    renderMouseName()
     previewMouse()
   } else {
     state = { ...state, keyboardProfile: id }
     send('setKeyboardProfile', { value: id })
     renderShop()
     renderDeskVoice()
-    renderTicker()
     previewKeys()
     tour.notify('voice')
   }
@@ -362,25 +399,33 @@ function previewMouse() {
   schedule([...click('left', 200), ...click('right', 420), tick(640), tick(700), tick(760)])
 }
 
-// ---------- header: status ticket + power ----------
+// ---------- top strip: status ticket + power ----------
+
+/** [lead, bold, action, class] for the status ticket, most urgent first. */
+function statusLine() {
+  const front = state.frontApp
+  if (!state.permission) return IS_WINDOWS ? ['Not hearing', 'keys', '', 'is-blocked'] : ['Waiting for', 'Input Monitoring', '', 'is-blocked']
+  if (state.audioProblem) return ['No sound', 'coming out', '', 'is-blocked']
+  if (!state.enabled) return ['Sounds', 'off', '', 'is-off']
+  if (front?.muted) return ['Hushed in', front.name, 'Unhush', 'is-hushed']
+  if (front) return ['Clacking in', front.name, 'Hush here', '']
+  return ['Clacking', 'everywhere', '', '']
+}
 
 function renderHeader() {
   const power = $('#power')
   power.setAttribute('aria-pressed', String(state.enabled))
   power.setAttribute('aria-label', state.enabled ? 'All sounds on' : 'All sounds off')
-  $('#power-word').textContent = state.enabled ? 'ON' : 'OFF'
+  $('#power-word').textContent = state.enabled ? 'Sounds on' : 'Sounds off'
 
   const front = state.frontApp
-  const [main, sub, cls] =
-    !state.permission ? (IS_WINDOWS ? ['not hearing keys', 'restart the listener below', 'is-blocked'] : ['needs your ok', 'click the sticker below', 'is-blocked'])
-    : state.audioProblem ? ['no sound', state.audioProblem, 'is-blocked']
-    : !state.enabled ? ['off', 'press the big button', 'is-off']
-    : front?.muted ? ['on · hushed', `quiet in ${front.name} · tap to unhush`, 'is-hushed']
-    : front ? ['on', `clacking in ${front.name} · tap to hush`, '']
-    : ['on', 'clacking everywhere', '']
-  $('#status').textContent = main
-  $('#here-label').textContent = sub
+  const [lead, bold, action, cls] = statusLine()
+  $('#status').textContent = lead
+  $('#here-label').textContent = bold
+  $('#here-act').textContent = action
+  $('#here-act').hidden = !action
   $('#here').className = `ticket ${cls}`
+  $('#here').title = front && state.permission ? `${front.muted ? 'Unhush' : 'Hush'} MechForAll while ${front.name} is in front` : ''
 
   mascot.setQuiet(
     !state.permission ? mascot.lines.blocked
@@ -405,22 +450,38 @@ function wave(kind) {
   board.classList.add(`${kind}-${waveFlip ? 'a' : 'b'}`)
 }
 
+/** "thocky, now playing" under the voice name; says so when the sounds are off. */
+function renderVoiceLine() {
+  const family = (FAMILIES[keyboardProfile()?.family] ?? FAMILIES.custom).title.toLowerCase()
+  $('#voice-family').textContent = `${family}, ${state.enabled ? 'now playing' : 'sounds off'}`
+}
+
 let shownVoice = null
 function renderDeskVoice() {
   const profile = keyboardProfile()
   const voice = profile?.id ?? ''
+  renderVoiceLine()
   if (voice === shownVoice) return
   const board = $('#keyboard')
   board.dataset.voice = voice
   board.dataset.family = profile?.family ?? ''
+  const family = FAMILIES[profile?.family] ?? FAMILIES.custom
+  $('#voice-name').textContent = profile?.name ?? ''
+  $('#voice-wave').setAttribute('d', family.wave)
   if (shownVoice !== null) wave('recap')
   shownVoice = voice
+}
+
+function renderMouseName() {
+  const name = mouseProfile()?.name ?? ''
+  $('#mouse-name').textContent = name.length > MOUSE_NAME_MAX ? `${name.slice(0, MOUSE_NAME_MAX - 1)}…` : name
 }
 
 let shownPower = null
 function renderDeskPower() {
   if (state.enabled === shownPower) return
   $('#keyboard').classList.toggle('is-off', !state.enabled)
+  renderVoiceLine()
   if (shownPower !== null) wave(state.enabled ? 'recap' : 'sink')
   shownPower = state.enabled
 }
@@ -430,6 +491,7 @@ function renderMuteHint() {
   const hotkey = state.muteHotkey
   hint.hidden = !Number.isInteger(hotkey?.keyCode)
   if (!hint.hidden) hint.textContent = comboText(hotkey.keyCode, hotkey.modifiers)
+  $('#hotkey-text').textContent = hint.hidden ? 'Turns every sound on or off' : 'hushes everything'
 }
 
 function togglePower() {
@@ -479,17 +541,6 @@ function buildMixer() {
     state = { ...state, launchAtLogin: e.target.checked }
     send('setLaunchAtLogin', { value: state.launchAtLogin })
   })
-  bootFineTune()
-}
-
-/** "fine-tune ▾": variety + space live in a little drawer so the mixer shows just the two volumes. */
-function bootFineTune() {
-  const toggle = $('#fine-toggle')
-  const panel = $('#fine-panel')
-  const setOpen = (open) => { panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open)) }
-  toggle.addEventListener('click', () => setOpen(panel.hidden))
-  document.addEventListener('pointerdown', (e) => { if (!panel.hidden && !e.target.closest('#fine')) setOpen(false) })
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { setOpen(false); toggle.focus() } })
 }
 
 function renderMixer() {
@@ -500,44 +551,13 @@ function renderMixer() {
     $(`#${s.id}-out`).textContent = s.show(state[s.key])
   }
   $('#mouse-on').checked = state.mouseEnabled
+  $('#mouse-on-word').textContent = state.mouseEnabled ? 'Mouse on' : 'Mouse off'
   $('#mv').disabled = !state.mouseEnabled
   $('#quiet-n').textContent = state.mutedApps.length
+  renderQuietSummary()
   const hasLogin = typeof state.launchAtLogin === 'boolean' // native only; the browser demo has no login item
   $('#login-wrap').hidden = !hasLogin
   if (hasLogin) $('#login-on').checked = state.launchAtLogin
-}
-
-// ---------- quiet apps dialog ----------
-
-function renderApps(apps) {
-  const list = $('#apps')
-  const focusedId = document.activeElement?.closest?.('.app-row')?.dataset.bundleId
-  if (!apps.length) {
-    list.innerHTML = '<li class="apps-empty hand">no apps running? suspicious.</li>'
-    return
-  }
-  list.replaceChildren(...apps.map((app) => {
-    const li = document.createElement('li')
-    li.className = `app-row${app.muted ? ' is-muted' : ''}`
-    li.dataset.bundleId = app.bundleId
-    const icon = app.icon?.startsWith('data:image/png;base64,') ? document.createElement('img') : document.createElement('i')
-    if (icon.tagName === 'IMG') { icon.src = app.icon; icon.alt = '' } else { icon.className = 'app-initial'; icon.textContent = (app.name[0] ?? '?').toUpperCase() }
-    const name = document.createElement('span')
-    name.textContent = app.name
-    const toggle = document.createElement('label')
-    toggle.className = 'switch'
-    toggle.innerHTML = '<input type="checkbox" role="switch"><i aria-hidden="true"></i>'
-    const box = toggle.querySelector('input')
-    box.checked = app.muted
-    box.setAttribute('aria-label', `Quiet in ${app.name}`)
-    box.addEventListener('change', () => {
-      li.classList.toggle('is-muted', box.checked)
-      send('setAppMuted', { bundleId: app.bundleId, muted: box.checked })
-    })
-    li.append(icon, name, toggle)
-    return li
-  }))
-  if (focusedId) [...list.querySelectorAll('.app-row')].find((r) => r.dataset.bundleId === focusedId)?.querySelector('input')?.focus()
 }
 
 // ---------- stats ----------
@@ -548,14 +568,13 @@ function renderCounts(next) {
   for (const [key, id] of [['keyCount', 'key-count'], ['clickCount', 'click-count']]) {
     const el = $(`#${id}`)
     el.textContent = state[key].toLocaleString()
-    if (state[key] !== prev[key] && !prefersCalm) el.animate([{ transform: 'translateY(-4px) rotate(-4deg)' }, { transform: 'none' }], { duration: 180 })
+    if (state[key] !== prev[key] && !prefersCalm) el.animate([{ transform: 'translateY(-2px)' }, { transform: 'none' }], { duration: 160 })
   }
 }
 
 function tickWpm() {
   const now = performance.now()
   while (keyTimes.length && now - keyTimes[0] >= WPM_WINDOW_MS) keyTimes.shift()
-  renderTickerKeys()
   const wpm = Math.round((keyTimes.length / 5) * (60_000 / WPM_WINDOW_MS))
   $('#wpm').textContent = wpm
   $('#wpm-bar').style.width = `${Math.min(wpm / WPM_FULL_BAR, 1) * 100}%`
@@ -568,13 +587,15 @@ function render() {
   renderDevices() // then: registers the extra keys tricks/animations look up
   rects.invalidate() // a state push may move things (extra keys strip, sticker): re-measure on the next pop
   renderDeskVoice()
+  renderMouseName()
+  if (state.frontApp) rememberAppNames([state.frontApp])
   renderHeader()
   renderShop()
   renderTricks()
   renderMixer()
   renderCounts({})
-  renderTicker()
   renderPermission()
+  renderAudioProblem()
 }
 
 let heard = null
@@ -586,55 +607,18 @@ function renderPermission() {
   heard = state.permission
 }
 
+/** Speakers missing or busy (Windows): said plainly on the screen, never silent. Permission comes first. */
+function renderAudioProblem() {
+  const problem = state.permission && typeof state.audioProblem === 'string' ? state.audioProblem.trim() : ''
+  $('#audio-problem').hidden = !problem
+  if (!problem) return
+  const text = problem.replace(/\s+·\s+/g, ', ')
+  $('#audio-problem-text').textContent = `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? '' : '.'}`
+}
+
 function celebrateHearing() {
   mascot.hop()
   mascot.say(mascot.lines.heard, { force: true })
-  const keys = [...(keyEls.get(4) ?? []), ...(keyEls.get(34) ?? [])] // h, i
-  keys.forEach((el, i) => setTimeout(() => pops.burst($('#pops'), el, i ? 'hi!' : 'oh', { color: pick(STAR_COLORS) }), 160 + i * 220))
-}
-
-// ---------- in-app ticker: live info + a couple of brand items ----------
-
-let tickerSignature = ''
-let tickerKeyEls = []
-function tickerItems() {
-  const quiet = state.mutedApps.length
-  return [
-    ['now playing ', (keyboardProfile()?.name ?? '').toUpperCase()],
-    ['keys so far ', state.keyCount.toLocaleString(), '', 'keys'],
-    ...TICKER_BRAND.slice(0, 1).map((t) => [t]),
-    ['mouse: ', (mouseProfile()?.name ?? '').toUpperCase()],
-    quiet ? ['', String(quiet), quiet === 1 ? ' quiet app' : ' quiet apps'] : ['no quiet apps'],
-    ...TICKER_BRAND.slice(1).map((t) => [t]),
-  ]
-}
-
-/** Built with text nodes: voice names come from native. Rebuilt only when its words change, not per key. */
-function renderTicker() {
-  const items = tickerItems()
-  const signature = items.map((i) => (i[3] ? i[0] + i[2] : i.join())).join('|')
-  if (signature === tickerSignature) { renderTickerKeys(); return }
-  tickerSignature = signature
-  const span = ([before, bold, after = '', live]) => {
-    const el = document.createElement('span')
-    el.append(`✦ ${before.toUpperCase()}`)
-    if (bold !== undefined) {
-      const b = document.createElement('b')
-      b.textContent = bold
-      if (live) b.dataset.live = live
-      el.append(b, after.toUpperCase())
-    }
-    return el
-  }
-  const track = $('#ticker')
-  track.replaceChildren(...items.map(span), ...items.map(span)) // doubled so the loop is seamless
-  tickerKeyEls = [...track.querySelectorAll('[data-live="keys"]')]
-  beltLoopPx = Math.max(track.scrollWidth / 2, 1)
-}
-
-function renderTickerKeys() {
-  const text = state.keyCount.toLocaleString()
-  for (const el of tickerKeyEls) if (el.textContent !== text) el.textContent = text
 }
 
 // ---------- native -> JS ----------
@@ -650,16 +634,39 @@ window.mech = {
     if (isDown && Number.isFinite(clickCount)) renderCounts({ clickCount })
   },
   scroll(direction) { animateScroll(direction > 0 ? 1 : -1) },
-  apps(list) { if (Array.isArray(list)) renderApps(list) },
+  apps(list) {
+    if (!Array.isArray(list)) return
+    rememberAppNames(list)
+    renderApps(list)
+    renderQuietSummary()
+  },
   toast(t) { if (t?.text) toast(t.kind, String(t.text)) },
 }
 
 // ---------- boot ----------
 
+const GRILLE = { cols: 40, rows: 17, pitch: 8.6, x0: 4.3, y0: 6.2 }
+
+/** Speaker grille: holes punched in a waveform envelope (decor, drawn once). */
+function drawGrille() {
+  const mid = (GRILLE.rows - 1) / 2
+  const holes = []
+  for (let c = 0; c < GRILLE.cols; c++) {
+    const t = c / (GRILLE.cols - 1)
+    const level = Math.abs(Math.sin(c * 0.53) * 0.62 + Math.sin(c * 0.19 + 1.3) * 0.38) * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, t * 1.15)))
+    const half = Math.max(1, Math.round(level * mid))
+    for (let r = mid - half; r <= mid + half; r++) {
+      holes.push(`<use href="#hole" x="${(GRILLE.x0 + c * GRILLE.pitch).toFixed(1)}" y="${(GRILLE.y0 + r * GRILLE.pitch).toFixed(1)}"/>`)
+    }
+  }
+  $('#grille').innerHTML = holes.join('')
+}
+
 function bootDecor() {
   document.documentElement.classList.toggle('win', IS_WINDOWS)
-  renderTicker()
-  document.fonts?.ready.then(() => { tickerSignature = ''; renderTicker() }) // display font changes the belt length
+  drawGrille()
+  watchStage()
+  document.fonts?.ready.then(fitBoard)
 }
 
 function bootInput() {
@@ -668,7 +675,8 @@ function bootInput() {
   $('#grant').addEventListener('click', () => send('openPermissions'))
   $('#tips').addEventListener('click', () => tour.start())
   $('#restart-input').addEventListener('click', () => { send('restartInput'); mascot.say('trying again…', { force: true }) })
-  $('#open-quiet').addEventListener('click', () => { $('#quiet').showModal(); send('listApps') })
+  $('#open-quiet').addEventListener('click', openQuiet)
+  $('#open-quiet-tray').addEventListener('click', openQuiet)
   for (const tab of document.querySelectorAll('.seg [role="tab"]')) {
     tab.addEventListener('click', () => { ui = { ...ui, tab: tab.dataset.tab }; renderShop() })
   }

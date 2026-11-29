@@ -1,11 +1,6 @@
 'use strict'
-// Comic starburst pops ("CLACK!") that fly off whatever was pressed, plus a tiny rect cache so a key press never
-// has to measure the page (every getBoundingClientRect after a DOM write forces a synchronous layout).
-
-const POP_THROTTLE_MS = 80
-const POP_POOL_SIZE = 10
-const BURST_SHAPES = 6 // pre-drawn wobbly bursts, picked at random, instead of a fresh polygon per key
-const POP_MS = 780
+// Shared effects: a tiny rect cache so a key press never has to measure the page (every getBoundingClientRect
+// after a DOM write forces a synchronous layout), plus toasts and the combo counter.
 
 const calmQuery = matchMedia('(prefers-reduced-motion: reduce)')
 let prefersCalm = calmQuery.matches
@@ -25,82 +20,6 @@ const rects = (() => {
   addEventListener('resize', invalidate)
   document.fonts?.ready.then(invalidate)
   return { of, invalidate }
-})()
-
-/** Wobbly 12-point burst, so no two pops look stamped from the same mould. */
-function starburstPoints() {
-  const points = []
-  for (let i = 0; i < 24; i++) {
-    const angle = (i / 24) * Math.PI * 2
-    const outer = i % 2 === 0
-    const jitter = 0.85 + Math.random() * 0.3
-    const rx = (outer ? 38 : 25) * jitter
-    const ry = (outer ? 26 : 16) * jitter
-    points.push(`${(37 + Math.cos(angle) * rx).toFixed(1)},${(25 + Math.sin(angle) * ry).toFixed(1)}`)
-  }
-  return points.join(' ')
-}
-
-const pops = (() => {
-  const shapes = Array.from({ length: BURST_SHAPES }, starburstPoints)
-  const pool = []
-  let lastAt = 0
-
-  /** Lazily builds the pool inside `layer`; a pop element is reused once its animation ends. */
-  function freePop(layer) {
-    if (!pool.length) {
-      for (let i = 0; i < POP_POOL_SIZE; i++) {
-        const el = document.createElement('span')
-        el.className = 'pop'
-        el.hidden = true
-        el.innerHTML = '<svg viewBox="0 0 74 50" aria-hidden="true"><polygon/></svg><b></b>'
-        layer.append(el)
-        pool.push({ el, poly: el.querySelector('polygon'), word: el.querySelector('b'), busy: false })
-      }
-    }
-    return pool.find((p) => !p.busy)
-  }
-
-  /**
-   * @param {HTMLElement} layer   positioned container for pops
-   * @param {Element} target      element the pop flies off
-   * @param {string} word
-   * @param {{ plain?: boolean, color?: string, scale?: number }} opts  scale follows the volume
-   */
-  function burst(layer, target, word, opts = {}) {
-    const now = performance.now()
-    if (prefersCalm || now - lastAt < POP_THROTTLE_MS) return
-    const pop = freePop(layer)
-    if (!pop) return
-    lastAt = now
-    pop.busy = true
-
-    const box = rects.of(layer)
-    const t = rects.of(target)
-    const { el } = pop
-    el.className = opts.plain ? 'pop plain' : 'pop'
-    el.style.left = `${t.left - box.left + t.width / 2}px`
-    el.style.top = `${t.top - box.top + 4}px`
-    pop.poly.setAttribute('points', pick(shapes))
-    pop.poly.setAttribute('fill', opts.color ?? STAR_COLORS[0])
-    pop.word.textContent = word
-    el.hidden = false
-
-    const k = opts.scale ?? 1
-    const tilt = Math.random() * 30 - 15
-    const drift = Math.random() * 40 - 20
-    el.animate(
-      [
-        { transform: `rotate(${tilt}deg) scale(${0.2 * k})`, opacity: 0 },
-        { transform: `translate(${drift * 0.3}px, -16px) rotate(${tilt}deg) scale(${1.15 * k})`, opacity: 1, offset: 0.22 },
-        { transform: `translate(${drift * 0.6}px, -24px) rotate(${tilt * 0.6}deg) scale(${k})`, opacity: 1, offset: 0.6 },
-        { transform: `translate(${drift}px, -40px) rotate(${tilt}deg) scale(${0.85 * k})`, opacity: 0 },
-      ],
-      { duration: POP_MS, easing: 'cubic-bezier(.2,.8,.3,1)' },
-    ).onfinish = () => { el.hidden = true; pop.busy = false }
-  }
-
-  return { burst }
 })()
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
@@ -136,9 +55,9 @@ const combo = (() => {
     clearTimeout(endTimer)
     endTimer = setTimeout(() => el.classList.remove('is-on'), COMBO_GAP_MS + 250)
     if (count < COMBO_SHOW_AT || prefersCalm) return
-    el.innerHTML = `x${count}<small>${count >= 40 ? 'unstoppable' : count >= 20 ? 'on fire' : 'combo'}</small>`
+    el.innerHTML = `${count}<small>${count >= 40 ? 'unstoppable' : count >= 20 ? 'on fire' : 'in a row'}</small>`
     el.classList.add('is-on')
-    el.animate([{ transform: 'scale(1.35) rotate(-6deg)' }, { transform: 'scale(1) rotate(-3deg)' }], { duration: 180, easing: 'ease-out', fill: 'forwards' })
+    el.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' })
   }
   return { hit }
 })()

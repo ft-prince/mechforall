@@ -36,11 +36,11 @@ function renderDevices() {
 /** A friendly line the moment something new shows up. */
 function cheer(keys, buttons) {
   if (buttons.length > shownButtons.length) {
-    mascot.say(`ooh, a ${DRAWN_BUTTONS + buttons.length}-button mouse! ✦`, { force: true })
+    mascot.say(`ooh, a ${DRAWN_BUTTONS + buttons.length}-button mouse!`, { force: true })
     return
   }
   const fresh = keys.find((c) => !shownKeys.includes(c))
-  if (fresh !== undefined) mascot.say(`new key: ${extraKeyLabel(fresh)}! noted ✦`, { force: true })
+  if (fresh !== undefined) mascot.say(`new key: ${extraKeyLabel(fresh)}! noted`, { force: true })
 }
 
 function renderExtraKeys(keys, previous) {
@@ -55,7 +55,7 @@ function renderExtraKeys(keys, previous) {
     key.className = 'key extra'
     key.textContent = label
     key.dataset.code = code
-    key.style.setProperty('--w', label.length > 3 ? 1.5 : 1)
+    key.style.setProperty('--w', label.length > 3 ? 1.6 : 1.1)
     key.setAttribute('aria-label', `play ${label}`)
     keyEls.set(code, [key])
     return key
@@ -82,7 +82,7 @@ function renderExtraButtons(buttons) {
 function renderDeviceChip(keys, buttons) {
   const chip = $('#device-chip')
   chip.textContent = `${drawnCodes().size + keys.length} keys · ${DRAWN_BUTTONS + buttons.length} buttons`
-  chip.title = 'what your keyboard and mouse have shown me so far, learned as you use them'
+  chip.title = 'What your keyboard and mouse have shown so far, learned as you use them'
   chip.classList.toggle('learned', keys.length + buttons.length > 0)
 }
 

@@ -4,15 +4,6 @@
     "ignoreFiles": [],
     "ignoreValues": [
       {
-        "rule": "cream-palette",
-        "value": "*",
-        "files": [
-          "ui/*"
-        ],
-        "createdAt": "2026-11-29T06:56:19.839Z",
-        "reason": "Claude: paper/cream tokens are copied from the user's own portfolio (ftprince.in CSS --paper #f4ecdc); app must match it"
-      },
-      {
         "rule": "nested-cards",
         "value": "*",
         "files": [
@@ -29,6 +20,45 @@
         ],
         "createdAt": "2026-11-29T08:53:19.320Z",
         "reason": "lead: generated build copy of ui/index.html (gitignored bin/ output); the source file is triaged instead"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-11-29T12:50:27.391Z",
+        "reason": "direction contract ui-index-html.md and the redesign brief specify Geist for UI"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-11-29T12:50:27.404Z",
+        "reason": "direction contract ui-index-html.md and the redesign brief specify Geist Mono for counts and values"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "ui/index.html"
+        ],
+        "createdAt": "2026-11-29T12:50:37.321Z",
+        "reason": "approved mock model-pick.html (owner-picked Desk Unit): status LED glow, orange power light and pressed-keycap light, warm LCD backlight"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "ui/index.html"
+        ],
+        "createdAt": "2026-11-29T12:50:37.336Z",
+        "reason": "literal recording light (.rec-light) and blinking problem LED; brief: orange for recording, problems never silent"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "ui/index.html"
+        ],
+        "createdAt": "2026-11-29T12:54:35.779Z",
+        "reason": "Desk Unit contract: recessed control plates set into the aluminium unit are the physical design, not stacked cards"
       }
     ]
   }

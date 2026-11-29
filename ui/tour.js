@@ -9,7 +9,7 @@ const TOUR_START_MS = 1600  // after Clacky's hello
 const RING_PAD = 6
 
 const TOUR_STEPS = [
-  { on: 'key', target: () => $('.desk'), text: "type anything, I'm listening" },
+  { on: 'key', target: () => $('.well'), text: "type anything, I'm listening" },
   { on: 'voice', target: () => $('#cards'), text: 'pick a sound you like', mode: 'sounds' },
   { on: 'tricks', target: () => $('.folder-tabs [data-mode="tricks"]'), text: 'teach your mouse a trick' },
   { on: 'deck', target: () => $('.folder-tabs [data-mode="deck"]'), text: `copy something (${IS_WINDOWS ? 'Ctrl+C' : '⌘C'}) for a meme` },
@@ -26,9 +26,9 @@ const tour = (() => {
     const last = step === TOUR_STEPS.length - 1
     const bar = document.createElement('span')
     bar.className = 'tour-ctrl'
-    bar.innerHTML = `<span class="tour-dots" aria-hidden="true"></span><button type="button" class="tour-skip">skip</button><button type="button" class="tour-next"></button>`
+    bar.innerHTML = `<span class="tour-dots" aria-hidden="true"></span><button type="button" class="tour-skip">Skip</button><button type="button" class="tour-next"></button>`
     bar.querySelector('.tour-dots').textContent = `${step + 1}/${TOUR_STEPS.length}`
-    bar.querySelector('.tour-next').textContent = last ? 'done ✦' : 'next →'
+    bar.querySelector('.tour-next').textContent = last ? 'Done' : 'Next'
     bar.querySelector('.tour-next').addEventListener('click', next)
     bar.querySelector('.tour-skip').addEventListener('click', finish)
     return bar
@@ -73,7 +73,7 @@ const tour = (() => {
     ring = null
     storage.set(TOUR_KEY, 'done')
     mascot.release()
-    mascot.say("that's it! have fun ✦", { force: true })
+    mascot.say("that's it! have fun", { force: true })
   }
 
   /** The user did the thing a step asks for: move on (after the action's own feedback). */

@@ -1,0 +1,228 @@
+/* The unit's backlit screen: your keyboard and mouse drawn in ink, lit orange as you press. One key unit = --u (app.js fitBoard). */
+
+.well { min-width: 0; min-height: 0; padding: 3px; border-radius: 22px; background: linear-gradient(#b4b4ae, #f3f2ee); }
+.bezel { height: 100%; padding: clamp(8px, 0.9vw, 12px); border-radius: 19px; background: linear-gradient(#22211e, #2e2d29); box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.65); }
+.desk {
+  --u: 30px; /* one key unit, fitted to the stage by app.js */
+  --uc: clamp(26px, min(3.1vw, 4.6vh), 48px); /* screen chrome follows the window, not --u, so it can't feed back into the fit */
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px clamp(12px, 1.3vw, 18px) 7px;
+  overflow: hidden;
+  border-radius: 11px;
+  color: var(--lcd-ink);
+  background: radial-gradient(90% 120% at 45% 35%, #f4f1e2 0%, #e6e2cf 65%, #d5d0ba 100%);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 0 40px rgba(255, 200, 120, 0.18);
+  transition: filter 0.6s ease;
+}
+.desk:has(.keyboard.is-off) { filter: brightness(0.86) saturate(0.6); } /* backlight dims with the power */
+.glare {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.07) 34%, transparent 34.3%), repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.018) 0 1px, transparent 1px 3px);
+}
+
+/* ---------- head: now playing + board size ---------- */
+
+.lcd-head { position: relative; z-index: 2; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: clamp(30px, calc(var(--uc) * 0.9), 42px); }
+.voice { display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; }
+.voice-name { overflow: hidden; text-overflow: ellipsis; font: 700 clamp(18px, calc(var(--uc) * 0.6), 29px)/1.1 var(--display); letter-spacing: -0.02em; }
+.voice-wave { flex: none; width: clamp(30px, var(--uc), 46px); height: clamp(12px, calc(var(--uc) * 0.4), 18px); overflow: visible; fill: none; stroke: var(--sig); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.voice small { font: 500 clamp(13px, calc(var(--uc) * 0.36), 16px) var(--ui); color: var(--lcd-mute); }
+.desk:has(.keyboard.is-off) .voice-wave { stroke: var(--lcd-mute); }
+.board-pick { flex: none; display: flex; align-items: center; gap: 8px; font: 500 clamp(12.5px, calc(var(--uc) * 0.34), 15px) var(--ui); color: var(--lcd-mute); }
+.board-size { display: flex; gap: 2px; padding: 2px; border: 1.2px solid var(--lcd-ink); border-radius: 8px; }
+.board-size button { min-width: 30px; min-height: 24px; padding: 2px clamp(8px, calc(var(--uc) * 0.22), 11px); border-radius: 5px; font: 500 clamp(12px, calc(var(--uc) * 0.32), 14.5px) var(--ui); color: var(--lcd-ink); transition: background-color 0.2s, color 0.2s; }
+.board-size button:hover { background: rgba(35, 34, 30, 0.08); }
+.board-size button[aria-pressed="true"] { background: var(--lcd-ink); color: #efecdc; }
+
+/* ---------- stage + camera (tricks zoom) ---------- */
+
+.stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.rig { display: flex; align-items: flex-end; gap: calc(var(--u) * 0.75); transform-origin: 0 0; transition: transform 0.62s cubic-bezier(0.65, 0, 0.2, 1); will-change: transform; }
+.desk.is-zoomed .rig { transition-duration: 0.72s; transition-timing-function: cubic-bezier(0.7, 0, 0.15, 1.05); }
+.desk::before { /* vignette that tightens while zoomed */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, transparent 40%, rgba(60, 50, 20, 0.32));
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.desk.is-zoomed::before { opacity: 1; }
+
+/* ---------- keyboard ---------- */
+
+.keyboard {
+  --kg: max(2.4px, calc(var(--u) * 0.1));
+  --cap-fill: rgba(255, 255, 255, 0.3);
+  --mod-fill: rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.6s ease;
+  animation: rise 0.6s 0.1s var(--ease-out) backwards;
+}
+.row { display: flex; }
+.key-gap { flex: none; width: calc(var(--w) * var(--u)); }
+.key {
+  --col: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--w) * var(--u) - var(--kg));
+  height: calc(var(--u) * 0.9 - var(--kg));
+  margin: calc(var(--kg) / 2);
+  padding: 0 calc(var(--u) * 0.14);
+  overflow: hidden;
+  border: 1.1px solid var(--lcd-ink);
+  border-radius: var(--cap-radius, max(3px, calc(var(--u) * 0.15)));
+  background-color: var(--cap-fill);
+  font: 500 max(8.5px, calc(var(--u) * 0.3))/1 var(--ui);
+  color: var(--lcd-ink);
+  white-space: nowrap;
+  transition: background-color 0.7s var(--ease-out), color 0.5s, box-shadow 0.7s var(--ease-out), transform 0.2s var(--spring);
+}
+.key.mod { justify-content: flex-start; align-items: flex-end; padding-bottom: calc(var(--u) * 0.12); font-size: max(9px, calc(var(--u) * 0.25)); }
+.key.mod:not(.down) { background-color: var(--mod-fill); }
+.key.tight { padding: 0 1px; font-size: max(8px, calc(var(--u) * 0.25)); letter-spacing: -0.02em; }
+.key:hover:not(.down) { background-color: rgba(255, 255, 255, 0.62); }
+.key.down {
+  background-color: var(--sig);
+  color: #fff;
+  box-shadow: 0 0 0 max(2px, calc(var(--u) * 0.09)) rgba(255, 74, 28, 0.22);
+  transform: translateY(1px);
+  transition-duration: 0s;
+}
+
+/* the screen wears your voice: subtle per-family tints of the caps (app.js renderDeskVoice) */
+.keyboard[data-family="thocky"] { --cap-fill: rgba(220, 236, 204, 0.6); --mod-fill: rgba(196, 220, 176, 0.5); }
+.keyboard[data-family="clacky"] { --cap-fill: rgba(255, 240, 196, 0.65); --mod-fill: rgba(246, 222, 160, 0.55); }
+.keyboard[data-family="clicky"] { --cap-fill: rgba(214, 232, 240, 0.65); --mod-fill: rgba(186, 214, 228, 0.55); }
+.keyboard[data-family="silly"] { --cap-fill: rgba(255, 224, 232, 0.65); --mod-fill: rgba(246, 200, 214, 0.55); }
+.keyboard[data-voice="typewriter"] { --cap-radius: 50%; }
+.keyboard.is-off .key { opacity: 0.5; }
+/* re-cap ripple, left to right; two names so a new change restarts it without a forced reflow */
+.keyboard.recap-a .key { animation: recap-a 0.5s var(--spring) calc(var(--col) * 14ms) backwards; }
+.keyboard.recap-b .key { animation: recap-b 0.5s var(--spring) calc(var(--col) * 14ms) backwards; }
+@keyframes recap-a { 35% { transform: translateY(calc(var(--u) * -0.16)); background-color: rgba(255, 255, 255, 0.7); } }
+@keyframes recap-b { 35% { transform: translateY(calc(var(--u) * -0.16)); background-color: rgba(255, 255, 255, 0.7); } }
+.keyboard.sink-a .key { animation: sink-a 0.45s ease-in-out calc(var(--col) * 14ms) backwards; }
+.keyboard.sink-b .key { animation: sink-b 0.45s ease-in-out calc(var(--col) * 14ms) backwards; }
+@keyframes sink-a { 50% { transform: translateY(2px) scale(0.96); } }
+@keyframes sink-b { 50% { transform: translateY(2px) scale(0.96); } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------- mouse ---------- */
+
+.mouse { flex: none; width: calc(var(--u) * 2.1); height: calc(var(--u) * 3.3); margin-bottom: calc(var(--u) * 0.1); overflow: visible; animation: rise 0.6s 0.2s var(--ease-out) backwards; }
+.mouse path, .mouse rect { vector-effect: non-scaling-stroke; }
+.mouse .cable { fill: none; stroke: var(--lcd-ink); stroke-width: 1.2px; stroke-linecap: round; }
+.mouse-body { fill: rgba(255, 255, 255, 0.26); stroke: var(--lcd-ink); stroke-width: 1.2px; }
+.mouse-btn { fill: rgba(255, 255, 255, 0.32); stroke: var(--lcd-ink); stroke-width: 1.2px; stroke-linejoin: round; transition: fill 0.7s var(--ease-out); }
+.mouse-btn.down { fill: var(--sig); transition-duration: 0s; }
+.mouse-wheel rect { fill: rgba(255, 255, 255, 0.7); stroke: var(--lcd-ink); stroke-width: 1.2px; transition: fill 0.7s var(--ease-out); }
+.mouse-wheel.down rect { fill: var(--sig); transition-duration: 0s; }
+.wheel-ridges path { stroke: var(--lcd-ink); stroke-width: 0.8px; opacity: 0.4; }
+.mouse-name { font: 500 6.4px var(--ui); fill: var(--lcd-mute); }
+.mouse-btn.extra { animation: pop-in 0.45s var(--spring) backwards; }
+
+/* ---------- learned extra keys ---------- */
+
+.extra-keys { position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 3px 0 1px; animation: rise 0.45s var(--ease-out) backwards; }
+.extra-keys[hidden] { display: none; }
+.extra-label { flex: none; font: 500 clamp(12px, calc(var(--uc) * 0.32), 15px) var(--ui); color: var(--lcd-mute); }
+.extra-row { display: flex; min-width: 0; overflow: hidden; }
+.key.extra { width: calc(var(--w) * 26px); height: 22px; margin: 1.5px; font-size: 10px; animation: pop-in 0.45s var(--spring) backwards; }
+@keyframes pop-in { from { transform: scale(0.6); opacity: 0; } }
+
+/* ---------- foot: counts + hints ---------- */
+
+.lcd-foot { position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: 14px; min-height: 24px; padding-top: 2px; }
+.counts { flex: none; display: flex; gap: clamp(10px, calc(var(--uc) * 0.45), 22px); font: 500 clamp(12.5px, calc(var(--uc) * 0.33), 15.5px) var(--mono); color: var(--lcd-mute); white-space: nowrap; }
+.counts b { display: inline-block; margin-right: 4px; font-weight: 600; color: var(--lcd-ink); font-variant-numeric: tabular-nums; }
+.counts > span { display: inline-flex; align-items: center; }
+.wpm-bar { width: 28px; height: 4px; margin-left: 7px; overflow: hidden; border-radius: 2px; background: rgba(35, 34, 30, 0.14); }
+.wpm-bar i { display: block; width: 0; height: 100%; background: var(--sig); transition: width 0.4s ease-out; }
+.lcd-hint { flex: 1; min-width: 0; text-align: right; font: 500 clamp(12.5px, calc(var(--uc) * 0.33), 15.5px) var(--ui); color: var(--lcd-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trick-hint { display: none; }
+.desk.is-tricks .trick-hint { display: block; color: var(--lcd-ink); }
+.desk.is-tricks .any-board { display: none; }
+.device-chip { flex: none; padding: 2px 7px; border: 1px solid rgba(35, 34, 30, 0.3); border-radius: 6px; font: 500 clamp(11.5px, calc(var(--uc) * 0.3), 14px) var(--mono); color: var(--lcd-mute); white-space: nowrap; transition: border-color 0.45s, color 0.45s; }
+.device-chip:empty { display: none; }
+.device-chip.learned { border-color: var(--lcd-ink); color: var(--lcd-ink); }
+
+/* ---------- combo ---------- */
+
+.combo { position: absolute; z-index: 4; left: clamp(12px, 1.3vw, 18px); top: 44px; font: 800 26px/1 var(--display); letter-spacing: -0.02em; color: var(--sig); opacity: 0; transform-origin: 0 100%; pointer-events: none; transition: opacity 0.25s; }
+.combo small { display: block; margin-top: 2px; font: 600 12px var(--ui); letter-spacing: 0; color: var(--lcd-ink); }
+.combo.is-on { opacity: 1; }
+
+
+/* ---------- problems are said on the screen itself ---------- */
+
+.notice { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 10px; background: rgba(230, 225, 205, 0.8); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade 0.35s var(--ease-out) both; }
+.notice[hidden] { display: none; }
+.notice-card { width: min(620px, 100%); max-height: 100%; overflow: auto; padding: 14px 20px 16px; border: 1.2px solid var(--lcd-ink); border-radius: 12px; background: rgba(251, 249, 240, 0.94); color: var(--lcd-ink); box-shadow: 0 6px 18px -8px rgba(60, 50, 20, 0.35); }
+.notice h2 { margin-bottom: 5px; font: 700 20px/1.15 var(--display); letter-spacing: -0.015em; }
+.notice p { max-width: 62ch; font: 400 13.5px/1.45 var(--ui); }
+.notice ol { margin: 8px 0 12px; padding-left: 20px; list-style: decimal; font: 500 13.5px/1.5 var(--ui); }
+.notice ol li::marker { font-family: var(--mono); color: var(--lcd-mute); }
+.notice .perm-note { margin: 6px 0 12px; color: var(--lcd-mute); }
+.audio-problem .perm-note { margin-bottom: 0; }
+.perm-mac { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 4px 22px; align-items: start; }
+.perm-mac ol { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.perm-mac .btn { grid-column: 1; justify-self: start; margin-top: 6px; }
+.perm-win { display: none; }
+.win .perm-win { display: block; }
+.win .perm-mac { display: none; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- tricks: pick a button on the screen ---------- */
+
+.desk.is-tricks .key { opacity: 0.35; }
+.desk.is-tricks .mouse-body, .desk.is-tricks .mouse-btn:not(.trickable) { opacity: 0.45; }
+.desk.is-tricks .trickable { opacity: 1; cursor: pointer; }
+.desk.is-tricks .key.trickable { border-width: 1.6px; }
+.desk.is-tricks .mouse .trickable, .desk.is-tricks .mouse-wheel.trickable rect { stroke-width: 1.6px; }
+.desk.is-tricks .key.trickable:hover { animation: wiggle 0.4s ease-in-out; }
+.desk.is-tricks .key.trickable:hover { background-color: rgba(255, 255, 255, 0.7); }
+.desk.is-tricks .mouse .trickable:hover { fill: rgba(255, 255, 255, 0.75); }
+.desk.is-tricks .key.has-trick { background-image: radial-gradient(circle at calc(100% - 5px) 5px, var(--lcd-ink) 2.5px, transparent 3px); }
+.desk.is-tricks .mouse .has-trick, .desk.is-tricks .mouse-wheel.has-trick rect { stroke-width: 2.6px; }
+.desk.is-tricks .key.is-picked { background-color: var(--lcd-ink); color: #efecdc; }
+.desk.is-tricks .mouse .is-picked, .desk.is-tricks .mouse-wheel.is-picked rect { fill: var(--lcd-ink); }
+.key.is-picked, .mouse .is-picked { animation: picked 0.5s var(--spring); }
+.mouse-btn, .mouse-wheel { transform-box: fill-box; transform-origin: center; }
+@keyframes wiggle { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+@keyframes picked { 35% { transform: scale(1.3); } }
+
+.zoom-out {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px 6px 10px;
+  border-radius: 10px;
+  font: 600 13px/1 var(--ui);
+  color: #efecdc;
+  background: var(--lcd-ink);
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+  translate: 0 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition: translate 0.4s var(--spring), opacity 0.25s;
+}
+.zoom-out svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.desk.is-zoomed .zoom-out { translate: 0 0; opacity: 1; pointer-events: auto; transition-delay: 0.35s; }
+.zoom-out:focus-visible { outline-color: var(--lcd-ink); }
