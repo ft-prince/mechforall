@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "ui/*"
+        ],
+        "createdAt": "2026-11-29T06:56:19.839Z",
+        "reason": "Claude: paper/cream tokens are copied from the user's own portfolio (ftprince.in CSS --paper #f4ecdc); app must match it"
+      }
+    ]
+  }
+}

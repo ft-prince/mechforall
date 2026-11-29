@@ -35,6 +35,17 @@ let keyTimes = []
 let previewTimers = []
 let wheelOffset = 0
 let mascot
+let beltOffset = 0
+const BELT_STEP_PX = 7
+
+/** Real input happened: blink the status dot and nudge the ticker belt. */
+function heartbeat() {
+  if (prefersCalm) return
+  $('.ticket-dot').animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 220 })
+  const track = $('#ticker')
+  beltOffset = (beltOffset - BELT_STEP_PX) % (track.scrollWidth / 2)
+  track.style.setProperty('--belt', `${beltOffset}px`)
+}
 
 // ---------- desk: keyboard + mouse drawing ----------
 
@@ -86,6 +97,7 @@ function animateKey(code, isDown) {
   const els = keyEls.get(code) ?? []
   els.forEach((el) => el.classList.toggle('down', isDown))
   if (!isDown) return
+  heartbeat()
   const now = performance.now()
   keyTimes = [...keyTimes.filter((t) => now - t < WPM_WINDOW_MS), now]
   const word = wordFor(code)
@@ -104,6 +116,7 @@ function animateMouse(button, isDown) {
   const el = button === 'middle' ? $('.mouse-wheel') : $(`.mouse-btn[data-button="${button}"]`)
   el?.classList.toggle('down', isDown)
   if (!isDown || !el) return
+  heartbeat()
   const mouse = $('#mouse')
   mouse.classList.remove('click')
   void mouse.getBoundingClientRect() // restart the squish animation
